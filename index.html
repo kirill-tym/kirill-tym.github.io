@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, follow">
+  <meta name="description" content="Кирилл Тымчишин. Исследования и проекты по машинному обучению, Kaggle и соревнования.">
+  <meta name="theme-color" content="#f6f5f0">
+  <title>Кирилл Тымчишин — ML-портфолио</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="top wrap">
+    <a class="monogram" href="./" aria-label="Кирилл Тымчишин — главная">КТ<span>.</span></a>
+    <nav aria-label="Разделы портфолио">
+      <a href="#projects">Проекты</a>
+      <a href="#awards">Достижения</a>
+    </nav>
+  </header>
+
+  <main class="wrap" id="main">
+    <section class="intro" aria-labelledby="name">
+      <div class="bio">
+        <p class="eyebrow"><span class="dot"></span>Портфолио по машинному обучению</p>
+        <h1 id="name">Кирилл<br>Тымчишин<span>.</span></h1>
+        <p class="lead">Учусь на программе ПМИ.AI360 в МФТИ. Исследую, как языковые модели обобщают после дообучения, и работаю над задачами рекомендаций и прогнозирования.</p>
+        <div class="profiles">
+          <a class="button primary" href="https://github.com/kirill-tym">GitHub <span aria-hidden="true">↗</span></a>
+          <a class="button" href="https://www.kaggle.com/kirilltym">Kaggle Master <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <aside class="highlights" aria-label="Избранные достижения">
+        <p class="eyebrow">Соревнования</p>
+        <div class="highlight">
+          <span class="score">1-е</span>
+          <div><strong>RuCode 2026 по ИИ</strong><span>Лига Профессионалов</span></div>
+        </div>
+        <div class="highlight">
+          <span class="score">4-е</span>
+          <div><strong>«Градиент Роста»</strong><span>Финал школьного трека</span></div>
+        </div>
+        <div class="highlight last">
+          <strong>Призёр заключительного этапа ВсОШ по ИИ</strong>
+        </div>
+      </aside>
+    </section>
+
+    <section class="section" id="projects" aria-labelledby="projects-title">
+      <h2 id="projects-title">Проекты</h2>
+      <article class="project featured">
+        <div class="project-copy">
+          <p class="eyebrow">RecSys · самостоятельное исследование</p>
+          <h3>Музыкальные рекомендации на Yambda</h3>
+          <p>Проверил, помогают ли автоматически построенные признаки предсказать, дослушает ли пользователь уже запущенный рекомендованный трек хотя бы до середины. Сравнил ручные признаки CatBoost, автоматически сгенерированные агрегаты и признаки сходства музыкальных вкусов.</p>
+          <div class="project-links">
+            <a href="https://github.com/kirill-tym/tlab-yambda-feature-research">Код и эксперименты <span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/kirill-tym/tlab-yambda-feature-research/blob/main/FINAL_REPORT.md">Отчёт <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div class="metric">
+          <p class="eyebrow">LogLoss на отдельной когорте</p>
+          <div class="values"><span>0,4945</span><span aria-hidden="true">→</span><strong>0,4895</strong></div>
+          <p>На 1,02% ниже, чем у CatBoost с ручным набором признаков.</p>
+        </div>
+      </article>
+
+      <article class="project">
+        <div class="project-copy">
+          <p class="eyebrow">LLM · самостоятельное исследование</p>
+          <h3>SFT и RL в задаче «Составь 24»</h3>
+          <p>Частично воспроизвёл эксперимент из статьи «SFT Memorizes, RL Generalizes» на Qwen2.5-1.5B-Instruct. Подготовил генератор задач, выборки для проверки обобщения, пайплайны SFT и GRPO и автоматическую проверку ответов. Исследовал влияние порядка чисел и поведение модели при награде за промежуточные шаги.</p>
+          <div class="project-links"><a href="https://github.com/kirill-tym/ICMLReview">Репозиторий исследования <span aria-hidden="true">↗</span></a></div>
+        </div>
+      </article>
+
+      <article class="project">
+        <div class="project-copy">
+          <p class="eyebrow">Временные ряды · «Градиент Роста» 2026</p>
+          <h3>Прогноз месячной выручки магазина</h3>
+          <p>Разработал решение для команды Nuces salsae. Построил схему валидации, добавил признаки динамики и сезонности, сравнил MLP и CatBoost. Команда заняла 4-е место в финале школьного трека.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="section awards" id="awards" aria-labelledby="awards-title">
+      <h2 id="awards-title">Достижения</h2>
+      <dl class="award-list">
+        <div><dt><a href="https://www.kaggle.com/kirilltym">Kaggle Master <span aria-hidden="true">↗</span></a></dt><dd>Профиль на Kaggle</dd></div>
+        <div><dt><a href="https://edu.mipt.ru/member/meroprijatija/chempionat-rucode-po-iskusstvennomu-intellektu-2026/">RuCode 2026 по ИИ <span aria-hidden="true">↗</span></a></dt><dd>Командное 1-е место по конкурсной задаче в Лиге Профессионалов</dd></div>
+        <div><dt>ВсОШ по искусственному интеллекту</dt><dd>Призёр заключительного этапа и победитель регионального этапа</dd></div>
+        <div><dt>ВсОШ по математике</dt><dd>Призёр регионального этапа в 10-м и 11-м классах</dd></div>
+        <div><dt>Турнир городов по математике</dt><dd>Призёр устного заключительного тура</dd></div>
+      </dl>
+    </section>
+  </main>
+  <footer class="footer wrap">
+    <p>Кирилл Тымчишин · МФТИ, ПМИ.AI360</p>
+    <a href="https://github.com/kirill-tym">GitHub <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>

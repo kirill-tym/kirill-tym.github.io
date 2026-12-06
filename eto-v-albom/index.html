@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="album-version" content="1.0.1">
+  <meta name="album-version" content="1.0.2">
   <meta name="theme-color" content="#f8f5ee">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -257,7 +257,7 @@
     </div>
     <ol class="help-list">
       <li>Добавь фото, выбери макет и проверь, что видно на листе.</li>
-      <li>На Mac нажми «Печать» и выбери Xiaomi. На iPhone сохрани JPG или PDF, открой его в «Фото» или «Файлах» и выбери «Поделиться» → «Печать».</li>
+      <li>На iPhone нажми «Печать», затем «Поделиться для печати» и выбери «Печать» в системном меню. На Mac открой меню печати из приложения.</li>
       <li>В меню AirPrint выбери бумагу 4 × 6″ и проверь системный предпросмотр. После печати отметь кадр в альбоме.</li>
     </ol>
   </dialog>
@@ -267,8 +267,12 @@
       <div><h2 id="print-title">Листы для печати</h2><p id="print-description"></p></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
     </div>
-    <div class="dialog-actions"><button type="button" id="system-print" class="button primary"><svg><use href="#i-print"/></svg>Открыть меню печати</button></div>
-    <p class="form-note">На iPhone можно открыть сохранённый файл и выбрать «Поделиться» → «Печать».</p>
+    <div class="dialog-actions">
+      <button type="button" id="system-print" class="button primary" hidden><svg><use href="#i-print"/></svg>Открыть меню печати</button>
+      <button type="button" id="share-print" class="button primary" hidden><svg><use href="#i-share"/></svg>Поделиться для печати</button>
+      <button type="button" id="save-print" class="button secondary" hidden><svg><use href="#i-download"/></svg><span>Сохранить файл</span></button>
+    </div>
+    <p class="form-note" id="print-note" hidden></p>
   </dialog>
 
   <input type="file" id="photo-input" accept="image/*,.heic,.heif" multiple hidden>

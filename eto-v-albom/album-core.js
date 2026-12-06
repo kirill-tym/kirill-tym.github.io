@@ -56,6 +56,11 @@ const Album = (() => {
     };
   }
 
+  function isAppleMobile() {
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
   function getPageSize(cards, settings) {
     const card = cards[0];
     const landscape = settings.layout !== "pair" && (settings.orientation === "landscape" ||
@@ -470,7 +475,7 @@ const Album = (() => {
     return { cards, gift: data.gift === true };
   }
 
-  return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, makeCard, preparePhoto,
+  return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, makeCard, preparePhoto, isAppleMobile,
     getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage,
     pdfFromPages, encodeArchive, decodeArchive };
 })();

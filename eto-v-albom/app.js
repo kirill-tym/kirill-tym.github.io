@@ -27,6 +27,7 @@ let previewFrame = 0;
 let previewTick = 0;
 let previewGeometry = null;
 let drag = null;
+let preparedPrintFile = null;
 
 const cardLabel = n => Album.countLabel(n, ["кадр", "кадра", "кадров"]);
 const sheetLabel = n => Album.countLabel(n, ["лист", "листа", "листов"]);
@@ -335,13 +336,13 @@ async function renderSheets(pages, settings) {
 }
 
 function clearPrint() {
+  preparedPrintFile = null;
   printURLs.splice(0).forEach(url => URL.revokeObjectURL(url));
   byId("print-root").replaceChildren();
   byId("print-size").textContent = "";
 }
 
-async function preparePrint(sheets) {
-  clearPrint();
+async function prepareDesktopPrint(sheets) {
   const fallback = sheets[0];
   byId("print-size").textContent = "@page { size: " + fallback.widthMM + "mm " + fallback.heightMM + "mm; margin: 0; }"
     + " @page albumPortrait { size: 100mm 148mm; margin: 0; } @page albumLandscape { size: 148mm 100mm; margin: 0; }";
@@ -360,7 +361,31 @@ async function preparePrint(sheets) {
   });
   byId("print-root").replaceChildren(...nodes);
   await Promise.all(nodes.map(page => page.firstChild.decode()));
-  byId("print-description").textContent = sheetLabel(sheets.length) + " · выбери размер 4 × 6″ в меню принтера.";
+}
+
+async function preparePrint(sheets, name) {
+  clearPrint();
+  const mobile = Album.isAppleMobile();
+  const tip = byId("print-note");
+  const shareButton = byId("share-print");
+  const saveButton = byId("save-print");
+  byId("system-print").hidden = mobile;
+  shareButton.hidden = true;
+  saveButton.hidden = !mobile;
+  tip.hidden = !mobile;
+  if (mobile) {
+    const single = sheets.length === 1;
+    const file = single ? sheets[0].blob : await Album.pdfFromPages(sheets);
+    preparedPrintFile = new File([file], name + (single ? ".jpg" : ".pdf"), { type: file.type });
+    shareButton.hidden = !(navigator.share && navigator.canShare?.({ files: [preparedPrintFile] }));
+    saveButton.querySelector("span").textContent = single ? "Сохранить JPG" : "Сохранить PDF";
+    tip.textContent = shareButton.hidden
+      ? "Открой сохранённый файл и выбери «Поделиться» → «Печать»."
+      : "В системном меню выбери «Печать». Файл также можно сохранить.";
+  } else {
+    await prepareDesktopPrint(sheets);
+  }
+  byId("print-description").textContent = sheetLabel(sheets.length) + " · выбери Xiaomi и бумагу 4 × 6″.";
   byId("print-dialog").showModal();
 }
 
@@ -378,7 +403,7 @@ function runOne(kind, button) {
       download(await Album.pdfFromPages(sheets), name + ".pdf");
       notice("PDF готов к печати.");
     } else {
-      await preparePrint(sheets);
+      await preparePrint(sheets, name);
     }
   });
 }
@@ -465,7 +490,7 @@ function runBatch(kind, button) {
     const settings = { ...state.settings, layout: byId("batch-layout").value };
     const pages = Album.makePages(cards.map(card => ({ ...card })), settings.layout);
     const sheets = await renderSheets(pages, settings);
-    if (kind === "print") await preparePrint(sheets);
+    if (kind === "print") await preparePrint(sheets, "Podborka-" + Album.localDate());
     else {
       download(await Album.pdfFromPages(sheets), "Podborka-" + Album.localDate() + ".pdf");
       notice("Подборка сохранена: " + sheetLabel(sheets.length) + ".");
@@ -770,6 +795,23 @@ for (const [id, kind] of [["batch-pdf", "pdf"], ["batch-print", "print"], ["batc
   byId(id).onclick = event => runBatch(kind, event.currentTarget);
 }
 byId("system-print").onclick = () => window.print();
+byId("share-print").onclick = async event => {
+  if (!preparedPrintFile) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await navigator.share({ files: [preparedPrintFile] });
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      byId("print-note").textContent = "Сохрани файл и открой его через «Файлы» → «Поделиться» → «Печать».";
+    }
+  } finally {
+    button.disabled = false;
+  }
+};
+byId("save-print").onclick = () => {
+  if (preparedPrintFile) download(preparedPrintFile, preparedPrintFile.name);
+};
 byId("print-dialog").addEventListener("close", clearPrint);
 
 byId("open-memory").onclick = openMemory;

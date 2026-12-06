@@ -2,10 +2,8 @@
 
 const AlbumRelease = (() => {
   function mountInstallHint() {
-    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-    if (!appleMobile || standalone) return;
+    if (!Album.isAppleMobile() || standalone) return;
 
     const hint = document.getElementById("install-strip");
     const key = "eto-v-albom:install-hint-dismissed";

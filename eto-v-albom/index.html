@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="album-version" content="1.0.0">
+  <meta name="album-version" content="1.0.1">
   <meta name="theme-color" content="#f8f5ee">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -51,9 +51,14 @@
   </header>
 
   <main class="app" id="app">
-    <aside class="app-strip" id="install-strip" hidden>
-      <span>Установить на iPhone</span>
-      <p>В Safari нажми «Поделиться» → «На экран “Домой”» и включи «Открыть как веб-приложение».</p>
+    <aside class="app-strip install-strip" id="install-strip" hidden>
+      <div>
+        <span>Установить на iPhone</span>
+        <p>В Safari нажми «Поделиться» → «На экран “Домой”» и включи «Открыть как веб-приложение».</p>
+      </div>
+      <button type="button" class="icon-button" id="dismiss-install" aria-label="Скрыть подсказку об установке">
+        <svg aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
     </aside>
     <aside class="app-strip" id="update-strip" hidden>
       <span role="status">Новая версия готова</span>

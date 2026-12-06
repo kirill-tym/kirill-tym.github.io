@@ -1,13 +1,13 @@
 "use strict";
 
 const RELEASE = {
-  "id": "244fbcf0878e84373a001e3f",
+  "id": "3f005625dbd59fbb24d84c07",
   "files": {
-    "index.html": "331f6381e460a6f3d9d2e04cf57b23041ac53a0716d0100d4499fe56c37249bb",
-    "styles.css": "13bb443e6b2a7526341972fb1f0252b993ac6cb73ea1c1a091958905f31b1f70",
+    "index.html": "2e915b6dd7d24528d06e89c73037174b25c28af81f16ede132bcd4af5708dfda",
+    "styles.css": "cd450a935f1ea3b251065d21821992a9567c90e9e5417e5e12973da612149fd5",
     "qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
     "album-core.js": "1dae559dca15920ca6f20fb4667cec4b6a847229642b9966015030e859635e9a",
-    "updates.js": "68e65d5a3d47bbae5af4c03fabef486e68e1aba2b78da9ac863b9f58f1e174fd",
+    "updates.js": "057c64af323042c8e24fbbe9924fd6af7e0ab37de8327083aabeef5a10bc31bd",
     "app.js": "509e70824d41f8d17b67394f98d31edfff98b41e4917a393543a3a39312952ed",
     "album.webmanifest": "a5b8a2eec700695e6db6c89457bb0872cbc3b0ad55c067d6b5912f02a3916ffb",
     "icon.png": "e9d8546feb976c306f6190bbedc0549f5976fc60d74294facbdb984b7a23151f",

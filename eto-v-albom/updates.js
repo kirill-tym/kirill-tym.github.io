@@ -1,6 +1,26 @@
 "use strict";
 
 const AlbumRelease = (() => {
+  function mountInstallHint() {
+    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+    if (!appleMobile || standalone) return;
+
+    const hint = document.getElementById("install-strip");
+    const key = "eto-v-albom:install-hint-dismissed";
+    try {
+      if (localStorage.getItem(key) === "1") return;
+    } catch {
+      // Keep the hint dismissible even when persistent storage is unavailable.
+    }
+    document.getElementById("dismiss-install").addEventListener("click", () => {
+      hint.hidden = true;
+      try { localStorage.setItem(key, "1"); } catch {}
+    });
+    hint.hidden = false;
+  }
+
   function mount({ canReload }) {
     const byId = id => document.getElementById(id);
     const version = document.querySelector('meta[name="album-version"]').content;
@@ -9,12 +29,9 @@ const AlbumRelease = (() => {
     const strip = byId("update-strip");
     const status = byId("release-status");
     const onWeb = location.protocol === "https:";
-    const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-    const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
     byId("release-version").textContent = "Версия " + version;
-    byId("install-strip").hidden = !(onWeb && appleMobile && !standalone);
+    if (onWeb) mountInstallHint();
     if (!(onWeb || (location.protocol === "http:" && window.isSecureContext)) || !("serviceWorker" in navigator)) {
       status.textContent = "Автообновления доступны в версии по HTTPS.";
       return;

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="album-version" content="1.0.0">
+  <meta name="theme-color" content="#f8f5ee">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
+  <title>Это в альбом — фотодневник</title>
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="album.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="qrcode.js"></script>
+  <script defer src="album-core.js"></script>
+  <script defer src="updates.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6m-5-9h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-3a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v3a2 2 0 0 1-2 2h-3"/><path d="M7 14h10v7H7zm11-2h.01"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="i-envelope" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 4 7.5M3 6v6h6"/></symbol>
+    <symbol id="i-trim" viewBox="0 0 24 24"><path d="M3 7h14v14M7 3v14h14"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6m8-6v6M4 11h16"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="#" aria-label="Это в альбом, главная">
+        <span class="brand-icon"><svg><use href="#i-photo"/></svg></span>
+        <span>это в альбом<span class="brand-period">.</span></span>
+      </a>
+      <div class="top-actions">
+        <span class="local-status" id="local-status">Хранится на устройстве</span>
+        <button class="icon-button" id="open-help" type="button" aria-label="Как пользоваться" title="Как пользоваться"><svg><use href="#i-info"/></svg></button>
+        <button class="icon-button" id="open-files" type="button" aria-label="Файлы альбома" title="Файлы альбома"><svg><use href="#i-dots"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app" id="app">
+    <aside class="app-strip" id="install-strip" hidden>
+      <span>Установить на iPhone</span>
+      <p>В Safari нажми «Поделиться» → «На экран “Домой”» и включи «Открыть как веб-приложение».</p>
+    </aside>
+    <aside class="app-strip" id="update-strip" hidden>
+      <span role="status">Новая версия готова</span>
+      <button type="button" class="button secondary compact" id="apply-update">Обновить</button>
+    </aside>
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">Фотодневник<span>.</span></h1>
+        <p id="collection-count" aria-live="polite">Открываем альбом…</p>
+      </div>
+      <div class="intro-actions">
+        <button class="button secondary" id="open-batch" type="button" disabled><svg><use href="#i-print"/></svg>Что накопилось?</button>
+        <button class="button primary" id="add-photos" type="button" disabled><svg><use href="#i-plus"/></svg>Добавить фото</button>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel gallery" aria-labelledby="gallery-title" id="gallery">
+        <div class="panel-heading">
+          <h2 id="gallery-title">Снимки</h2>
+          <button class="icon-button small" type="button" id="gallery-add" aria-label="Выбрать фото" title="Выбрать фото" disabled><svg><use href="#i-plus"/></svg></button>
+        </div>
+        <div class="tabs" role="group" aria-label="Статус снимков">
+          <button id="tab-pending" type="button" aria-pressed="true">К печати <span id="pending-count">0</span></button>
+          <button id="tab-printed" type="button" aria-pressed="false">Напечатано <span id="printed-count">0</span></button>
+        </div>
+        <div class="photo-list" id="photo-list"></div>
+        <div class="gallery-bottom">
+          <p id="gallery-note"></p>
+          <button class="text-button" id="clear-demo" type="button" hidden>Убрать примеры</button>
+        </div>
+      </section>
+
+      <section class="panel studio" aria-labelledby="studio-title">
+        <div class="panel-heading">
+          <h2 id="studio-title">Предпросмотр</h2>
+          <span class="paper-label" id="paper-label">100 × 148 мм</span>
+        </div>
+        <div class="mat" id="mat">
+          <div class="paper" id="paper" hidden>
+            <canvas id="preview" role="img" aria-label="Вид листа для печати"></canvas>
+          </div>
+          <div class="empty-preview" id="preview-empty">
+            <svg><use href="#i-photo"/></svg>
+            <p>Здесь появится лист</p>
+          </div>
+        </div>
+        <div class="studio-footer" id="studio-footer" hidden>
+          <span id="preview-note">Перетащи фото, чтобы изменить кадр.</span>
+          <button class="text-button" id="rotate-photo" type="button"><svg><use href="#i-rotate"/></svg>Повернуть</button>
+        </div>
+      </section>
+
+      <section class="panel settings" aria-labelledby="settings-title">
+        <div class="panel-heading">
+          <h2 id="settings-title">Макет</h2>
+          <span class="settings-caption">Фотобумага 6″</span>
+        </div>
+        <fieldset id="editor" disabled>
+          <div class="layout-options" id="layout-options" role="group" aria-label="Макет листа">
+            <button class="layout-option" type="button" data-layout="full" aria-pressed="false"><span class="layout-glyph glyph-full"></span>На весь лист</button>
+            <button class="layout-option" type="button" data-layout="caption" aria-pressed="true"><span class="layout-glyph glyph-caption"></span>С подписью</button>
+            <button class="layout-option" type="button" data-layout="pair" aria-pressed="false"><span class="layout-glyph glyph-pair"></span>Два фото</button>
+          </div>
+          <div id="pair-options" hidden>
+            <label class="field-label" for="partner">Второй кадр</label>
+            <select id="partner"></select>
+          </div>
+          <div class="editor-grid">
+            <div>
+              <label class="field-label" for="orientation">Ориентация</label>
+              <select id="orientation">
+                <option value="auto">Авто</option>
+                <option value="portrait">Вертикально</option>
+                <option value="landscape">Горизонтально</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="fit">Кадрирование</label>
+              <select id="fit"><option value="cover">Заполнить</option><option value="contain">Целиком</option></select>
+            </div>
+          </div>
+          <label class="zoom-label" for="zoom"><span>Масштаб</span><output id="zoom-value" for="zoom">100%</output></label>
+          <input id="zoom" type="range" min="1" max="2.5" value="1" step=".01">
+          <div class="caption-block" id="caption-block">
+            <label class="field-label" for="caption">Подпись к кадру</label>
+            <textarea id="caption" rows="2" maxlength="120" placeholder="Что хочется помнить?"></textarea>
+            <div class="date-row" id="date-row">
+              <input id="photo-date" type="date" aria-label="Дата кадра">
+              <label class="checkbox"><input type="checkbox" id="date-visible" checked> На листе</label>
+            </div>
+            <div class="palette" id="palette" role="group" aria-label="Цвет бумаги">
+              <span>Бумага</span>
+              <button class="swatch white" type="button" data-paper="white" aria-pressed="false" title="Белая" aria-label="Белая бумага"></button>
+              <button class="swatch cream" type="button" data-paper="cream" aria-pressed="true" title="Кремовая" aria-label="Кремовая бумага"></button>
+              <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовая" aria-label="Розовая бумага"></button>
+            </div>
+          </div>
+          <button type="button" class="memory-button" id="open-memory">
+            <span class="memory-icon"><svg><use href="#i-envelope"/></svg></span>
+            <span><strong>Один кадр — две версии</strong><small id="memory-status">Воспоминание к фото</small></span>
+            <svg class="chevron"><use href="#i-arrow"/></svg>
+          </button>
+          <button type="button" class="button primary export-main" id="export-jpg"><svg><use href="#i-download"/></svg>Сохранить JPG</button>
+          <div class="export-secondary">
+            <button type="button" class="text-button" id="export-pdf">PDF</button>
+            <button type="button" class="text-button" id="print-one"><svg><use href="#i-print"/></svg>Печать</button>
+            <button type="button" class="text-button" id="toggle-printed"><svg><use href="#i-check"/></svg><span>Напечатано</span></button>
+          </div>
+        </fieldset>
+      </section>
+    </div>
+    <footer class="footer"><span>Xiaomi Instant Photo Printer 1S</span><span>JPG и PDF · 300 dpi</span></footer>
+  </main>
+
+  <dialog id="batch-dialog" class="dialog" aria-labelledby="batch-title">
+    <div class="dialog-head">
+      <div><h2 id="batch-title">Что накопилось?</h2><p>Выбери кадры, которые хочешь вклеить.</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="batch-controls">
+      <div><label class="field-label" for="batch-period">Период</label><select id="batch-period"><option value="all">Все даты</option></select></div>
+      <div><label class="field-label" for="batch-layout">Макет</label><select id="batch-layout"><option value="caption">С подписью</option><option value="full">На весь лист</option><option value="pair">Два фото</option></select></div>
+    </div>
+    <div class="batch-list" id="batch-list"></div>
+    <p class="batch-summary" id="batch-summary" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button class="button primary" type="button" id="batch-pdf"><svg><use href="#i-download"/></svg>Сохранить PDF</button>
+      <button class="button secondary" type="button" id="batch-print"><svg><use href="#i-print"/></svg>Печать</button>
+      <button class="text-button" type="button" id="batch-mark">Отметить напечатанными</button>
+    </div>
+  </dialog>
+
+  <dialog id="memory-dialog" class="dialog" aria-labelledby="memory-title">
+    <div class="dialog-head">
+      <div><h2 id="memory-title">Один кадр — две версии</h2><p id="memory-card-name"></p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="memory-cover">
+      <img id="memory-preview" alt="">
+      <div>
+        <label class="field-label" for="my-memory">Как я помню этот день</label>
+        <textarea id="my-memory" rows="3" maxlength="1800" placeholder="Сначала запиши, что запомнилось тебе."></textarea>
+        <button class="button primary" type="button" id="reveal-memory" disabled><svg><use href="#i-envelope"/></svg>Открыть вторую версию</button>
+      </div>
+    </div>
+    <div class="revealed" id="revealed" hidden>
+      <h3>Вторая версия</h3>
+      <p id="revealed-copy"></p>
+      <audio id="revealed-audio" controls hidden></audio>
+      <a id="revealed-link" target="_blank" rel="noopener noreferrer" hidden>Открыть историю по ссылке</a>
+    </div>
+    <details class="memory-details" id="memory-details">
+      <summary>Подготовить сюрприз</summary>
+      <label class="field-label" for="other-memory">Вторая версия воспоминания</label>
+      <textarea id="other-memory" rows="3" maxlength="1800" placeholder="А вот что тогда запомнилось мне…"></textarea>
+      <div class="audio-actions">
+        <button class="button secondary compact" type="button" id="attach-audio">Добавить аудиофайл</button>
+        <button class="button secondary compact" type="button" id="record-audio" hidden>Записать голос</button>
+        <button class="text-button" type="button" id="remove-audio" hidden>Убрать аудио</button>
+      </div>
+      <p class="form-note" id="audio-name"></p>
+      <label class="field-label" for="memory-url">Ссылка для QR на отпечатке</label>
+      <input type="url" id="memory-url" placeholder="https://…" maxlength="360" inputmode="url">
+      <p class="form-note" id="url-note">QR появится в макетах с подписью. Открой доступ к записи получателю ссылки.</p>
+      <div class="dialog-actions"><button class="button secondary" type="button" id="export-gift" disabled><svg><use href="#i-share"/></svg>Сохранить карточку-сюрприз</button></div>
+    </details>
+  </dialog>
+
+  <dialog id="files-dialog" class="dialog narrow" aria-labelledby="files-title">
+    <div class="dialog-head">
+      <div><h2 id="files-title">Файлы альбома</h2><p>Снимки и заметки хранятся в этом браузере.</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="menu-actions">
+      <button class="button secondary" type="button" id="export-backup"><svg><use href="#i-download"/></svg>Сохранить копию альбома</button>
+      <button class="button secondary" type="button" id="import-backup"><svg><use href="#i-plus"/></svg>Импортировать альбом или карточку</button>
+      <button class="text-button danger" type="button" id="remove-photo">Убрать выбранный кадр</button>
+      <div id="delete-confirm" hidden>
+        <p class="form-note">Кадр и записанные к нему воспоминания будут удалены из альбома.</p>
+        <button class="button secondary compact" type="button" id="delete-now">Убрать кадр</button>
+        <button class="text-button" type="button" id="cancel-delete">Отмена</button>
+      </div>
+    </div>
+    <div class="version-panel">
+      <strong id="release-version"></strong>
+      <p class="form-note" id="release-status" aria-live="polite"></p>
+      <button type="button" class="text-button" id="check-update" hidden disabled>Проверить обновления</button>
+    </div>
+  </dialog>
+
+  <dialog id="help-dialog" class="dialog narrow" aria-labelledby="help-title">
+    <div class="dialog-head">
+      <div><h2 id="help-title">Печать на Xiaomi 1S</h2><p>Фотобумага 6″ · 100 × 148 мм</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <ol class="help-list">
+      <li>Добавь фото, выбери макет и проверь, что видно на листе.</li>
+      <li>На Mac нажми «Печать» и выбери Xiaomi. На iPhone сохрани JPG или PDF, открой его в «Фото» или «Файлах» и выбери «Поделиться» → «Печать».</li>
+      <li>В меню AirPrint выбери бумагу 4 × 6″ и проверь системный предпросмотр. После печати отметь кадр в альбоме.</li>
+    </ol>
+  </dialog>
+
+  <dialog id="print-dialog" class="dialog narrow" aria-labelledby="print-title">
+    <div class="dialog-head">
+      <div><h2 id="print-title">Листы для печати</h2><p id="print-description"></p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="dialog-actions"><button type="button" id="system-print" class="button primary"><svg><use href="#i-print"/></svg>Открыть меню печати</button></div>
+    <p class="form-note">На iPhone можно открыть сохранённый файл и выбрать «Поделиться» → «Печать».</p>
+  </dialog>
+
+  <input type="file" id="photo-input" accept="image/*,.heic,.heif" multiple hidden>
+  <input type="file" id="audio-input" accept="audio/*,.m4a,.mp3,.webm,.ogg,.wav" hidden>
+  <input type="file" id="backup-input" accept=".json,application/json" hidden>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="print-root" id="print-root" aria-hidden="true"></div>
+  <style id="print-size"></style>
+</body>
+</html>

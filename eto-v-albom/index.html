@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="album-version" content="1.0.2">
+  <meta name="album-version" content="1.1.0">
   <meta name="theme-color" content="#f8f5ee">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
   <title>Это в альбом — фотодневник</title>
   <link rel="icon" href="icon.png" type="image/png">
-  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="album.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
+  <script defer src="collage-editor.js"></script>
   <script defer src="updates.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -39,12 +40,15 @@
   <header class="topbar">
     <div class="top-inner">
       <a class="brand" href="#" aria-label="Это в альбом, главная">
-        <span class="brand-icon"><svg><use href="#i-photo"/></svg></span>
+        <img class="brand-icon" src="data:image/png;base64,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" width="38" height="38" alt="">
         <span>это в альбом<span class="brand-period">.</span></span>
       </a>
       <div class="top-actions">
         <span class="local-status" id="local-status">Хранится на устройстве</span>
         <button class="icon-button" id="open-help" type="button" aria-label="Как пользоваться" title="Как пользоваться"><svg><use href="#i-info"/></svg></button>
+        <button class="icon-button" id="open-settings" type="button" aria-label="Настройки" title="Настройки" aria-haspopup="dialog" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.6 2.6 2 .9 2.3-1.2 2 3.5-1.9 1.8v2.8l1.9 1.8-2 3.5-2.3-1.2-2 .9L14 21h-4l-.6-2.6-2-.9-2.3 1.2-2-3.5L5 13.4v-2.8L3.1 8.8l2-3.5 2.3 1.2 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
         <button class="icon-button" id="open-files" type="button" aria-label="Файлы альбома" title="Файлы альбома"><svg><use href="#i-dots"/></svg></button>
       </div>
     </div>
@@ -121,41 +125,45 @@
           <div class="layout-options" id="layout-options" role="group" aria-label="Макет листа">
             <button class="layout-option" type="button" data-layout="full" aria-pressed="false"><span class="layout-glyph glyph-full"></span>На весь лист</button>
             <button class="layout-option" type="button" data-layout="caption" aria-pressed="true"><span class="layout-glyph glyph-caption"></span>С подписью</button>
-            <button class="layout-option" type="button" data-layout="pair" aria-pressed="false"><span class="layout-glyph glyph-pair"></span>Два фото</button>
+            <button class="layout-option" type="button" data-layout="custom" aria-pressed="false" aria-haspopup="dialog"><span class="layout-glyph glyph-custom"></span>Кастомизация</button>
           </div>
           <div id="pair-options" hidden>
             <label class="field-label" for="partner">Второй кадр</label>
             <select id="partner"></select>
           </div>
-          <div class="editor-grid">
-            <div>
-              <label class="field-label" for="orientation">Ориентация</label>
-              <select id="orientation">
-                <option value="auto">Авто</option>
-                <option value="portrait">Вертикально</option>
-                <option value="landscape">Горизонтально</option>
-              </select>
+          <p class="collage-summary" id="applied-collage" hidden></p>
+          <div id="photo-controls">
+            <div class="editor-grid">
+              <div>
+                <label class="field-label" for="orientation">Ориентация</label>
+                <select id="orientation">
+                  <option value="auto">Авто</option>
+                  <option value="portrait">Вертикально</option>
+                  <option value="landscape">Горизонтально</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="fit">Кадрирование</label>
+                <select id="fit"><option value="cover">Заполнить</option><option value="contain">Целиком</option></select>
+              </div>
             </div>
-            <div>
-              <label class="field-label" for="fit">Кадрирование</label>
-              <select id="fit"><option value="cover">Заполнить</option><option value="contain">Целиком</option></select>
+            <label class="zoom-label" for="zoom"><span>Масштаб</span><output id="zoom-value" for="zoom">100%</output></label>
+            <input id="zoom" type="range" min="1" max="2.5" value="1" step=".01">
+            <div class="caption-block" id="caption-block">
+              <label class="field-label" for="caption">Подпись к кадру</label>
+              <textarea id="caption" rows="2" maxlength="120" placeholder="Что хочется помнить?"></textarea>
+              <div class="date-row" id="date-row">
+                <input id="photo-date" type="date" aria-label="Дата кадра">
+                <label class="checkbox"><input type="checkbox" id="date-visible" checked> На листе</label>
+              </div>
             </div>
           </div>
-          <label class="zoom-label" for="zoom"><span>Масштаб</span><output id="zoom-value" for="zoom">100%</output></label>
-          <input id="zoom" type="range" min="1" max="2.5" value="1" step=".01">
-          <div class="caption-block" id="caption-block">
-            <label class="field-label" for="caption">Подпись к кадру</label>
-            <textarea id="caption" rows="2" maxlength="120" placeholder="Что хочется помнить?"></textarea>
-            <div class="date-row" id="date-row">
-              <input id="photo-date" type="date" aria-label="Дата кадра">
-              <label class="checkbox"><input type="checkbox" id="date-visible" checked> На листе</label>
-            </div>
-            <div class="palette" id="palette" role="group" aria-label="Цвет бумаги">
-              <span>Бумага</span>
-              <button class="swatch white" type="button" data-paper="white" aria-pressed="false" title="Белая" aria-label="Белая бумага"></button>
-              <button class="swatch cream" type="button" data-paper="cream" aria-pressed="true" title="Кремовая" aria-label="Кремовая бумага"></button>
-              <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовая" aria-label="Розовая бумага"></button>
-            </div>
+          <div class="palette" id="palette" role="group" aria-label="Фон листа">
+            <span>Фон</span>
+            <button class="swatch white" type="button" data-paper="white" aria-pressed="false" title="Белый" aria-label="Белый фон"></button>
+            <button class="swatch cream" type="button" data-paper="cream" aria-pressed="true" title="Кремовый" aria-label="Кремовый фон"></button>
+            <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
+            <input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет фона" title="Свой цвет фона">
           </div>
           <button type="button" class="memory-button" id="open-memory">
             <span class="memory-icon"><svg><use href="#i-envelope"/></svg></span>
@@ -173,6 +181,98 @@
     </div>
     <footer class="footer"><span>Xiaomi Instant Photo Printer 1S</span><span>JPG и PDF · 300 dpi</span></footer>
   </main>
+
+  <dialog id="collage-dialog" class="dialog collage-dialog" aria-labelledby="collage-title">
+    <div class="dialog-head collage-head">
+      <div><h2 id="collage-title">Кастомизация</h2><p>Собери коллаж для печати</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть редактор коллажа"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="collage-workbench">
+      <section class="collage-controls" aria-labelledby="collage-layout-title">
+        <h3 id="collage-layout-title">Раскладка</h3>
+        <p class="field-label" id="collage-count-label">Количество секций</p>
+        <div class="collage-counts" id="collage-counts" role="group" aria-labelledby="collage-count-label"></div>
+        <div class="collage-templates" id="collage-templates" role="group" aria-label="Варианты раскладки"></div>
+        <div class="collage-format">
+          <div>
+            <label class="field-label" for="collage-orientation">Ориентация</label>
+            <select id="collage-orientation">
+              <option value="portrait">Вертикально</option>
+              <option value="landscape">Горизонтально</option>
+              <option value="auto">По первому фото</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="collage-framing">Размещение</label>
+            <select id="collage-framing">
+              <option value="frame">С полями</option>
+              <option value="edge">На весь лист</option>
+            </select>
+          </div>
+        </div>
+        <div class="palette" id="collage-palette" role="group" aria-label="Фон коллажа">
+          <span>Фон</span>
+          <button class="swatch white" type="button" data-paper="white" aria-pressed="false" title="Белый" aria-label="Белый фон"></button>
+          <button class="swatch cream" type="button" data-paper="cream" aria-pressed="true" title="Кремовый" aria-label="Кремовый фон"></button>
+          <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
+          <input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет фона" title="Свой цвет фона">
+        </div>
+      </section>
+
+      <section class="collage-stage" aria-labelledby="collage-preview-title">
+        <div class="collage-stage-head">
+          <h3 id="collage-preview-title">Предпросмотр</h3>
+          <span class="paper-label" id="collage-paper-size">100 × 148 мм</span>
+        </div>
+        <div class="collage-mat">
+          <div class="collage-paper" id="collage-paper">
+            <canvas id="collage-canvas" role="img" aria-label="Лист коллажа для печати"></canvas>
+            <div class="collage-hitboxes" id="collage-hitboxes" role="group" aria-label="Секции на листе"></div>
+          </div>
+        </div>
+        <p class="form-note collage-stage-note" id="collage-stage-note">Нажми на секцию для выбора. Перетащи фото, чтобы сместить кадр.</p>
+      </section>
+
+      <section class="collage-inspector" id="collage-inspector" aria-labelledby="collage-slot-title">
+        <h3 id="collage-slot-title">Секция 1</h3>
+        <div class="collage-slots" id="collage-slots" role="group" aria-label="Выбор секции"></div>
+        <label class="field-label" for="collage-photo">Фото</label>
+        <div class="collage-photo-row">
+          <select id="collage-photo"></select>
+          <button class="icon-button" id="collage-load-photo" type="button" aria-label="Добавить фото в секцию" title="Добавить фото в секцию"><svg><use href="#i-plus"/></svg></button>
+          <input type="file" id="collage-photo-file" accept="image/*,.heic,.heif" hidden>
+        </div>
+        <label class="field-label" for="collage-fit">Кадрирование</label>
+        <select id="collage-fit"><option value="cover">Заполнить секцию</option><option value="contain">Вписать фото целиком</option></select>
+        <div class="collage-zoom" id="collage-zoom-control" hidden>
+          <label class="zoom-label" for="collage-zoom"><span>Масштаб</span><output id="collage-zoom-value" for="collage-zoom">100%</output></label>
+          <input id="collage-zoom" type="range" min="1" max="2.5" step=".01" value="1">
+        </div>
+        <div class="collage-copy">
+          <label class="collage-caption-switch"><input type="checkbox" id="collage-caption-enabled"> Показывать подпись</label>
+          <label class="field-label visually-hidden" for="collage-caption">Текст подписи</label>
+          <textarea id="collage-caption" rows="3" maxlength="120" placeholder="Подпись к этому кадру"></textarea>
+          <div class="collage-copy-actions" role="group" aria-label="Подписи во всём коллаже">
+            <button class="text-button" id="collage-all-captions" type="button">Включить все</button>
+            <button class="text-button" id="collage-no-captions" type="button">Скрыть все</button>
+          </div>
+        </div>
+        <div class="collage-timestamp">
+          <label class="collage-caption-switch"><input type="checkbox" id="collage-date-enabled"> Показывать дату и время</label>
+          <div class="collage-timestamp-fields">
+            <div><label class="field-label" for="collage-date">Дата</label><input type="date" id="collage-date"></div>
+            <div><label class="field-label" for="collage-time">Время</label><input type="time" id="collage-time"></div>
+          </div>
+        </div>
+        <p id="collage-status" class="form-note" role="status"></p>
+      </section>
+    </div>
+    <div class="dialog-actions collage-footer">
+      <span class="collage-sheet-summary" id="collage-sheet-summary" aria-live="polite"></span>
+      <button class="button secondary" type="button" data-close>Отмена</button>
+      <button class="button primary" type="button" id="collage-apply">Применить коллаж</button>
+    </div>
+  </dialog>
 
   <dialog id="batch-dialog" class="dialog" aria-labelledby="batch-title">
     <div class="dialog-head">
@@ -228,6 +328,25 @@
     </details>
   </dialog>
 
+  <dialog id="settings-dialog" class="dialog narrow" aria-labelledby="preferences-title">
+    <div class="dialog-head">
+      <h2 id="preferences-title">Настройки</h2>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть настройки"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <fieldset class="drag-mode">
+      <legend class="field-label">Перетаскивание фото в коллаже</legend>
+      <div class="drag-mode-options">
+        <span aria-hidden="true">Только выбранная</span>
+        <input class="drag-mode-switch" id="collage-drag-any" type="checkbox" role="switch" aria-label="Перетаскивать фото в любой секции" checked>
+        <span aria-hidden="true">Любая секция</span>
+      </div>
+    </fieldset>
+    <div class="dialog-actions">
+      <button type="button" class="button secondary" id="reset-settings">Сбросить настройки</button>
+    </div>
+    <p class="form-note" id="settings-status" role="status"></p>
+  </dialog>
+
   <dialog id="files-dialog" class="dialog narrow" aria-labelledby="files-title">
     <div class="dialog-head">
       <div><h2 id="files-title">Файлы альбома</h2><p>Снимки и заметки хранятся в этом браузере.</p></div>
@@ -281,5 +400,29 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <div class="print-root" id="print-root" aria-hidden="true"></div>
   <style id="print-size"></style>
+<!--
+MIT License
+
+Copyright (c) 2009 Kazuhiko Arase
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
 </body>
 </html>

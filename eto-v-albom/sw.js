@@ -1,23 +1,25 @@
 "use strict";
 
 const RELEASE = {
-  "id": "08281187fa9a985a8be3597d",
+  "id": "deaee42695251f6955776b74",
   "files": {
-    "index.html": "e48cc32f22f9f9e15fc9e5355b081e6bb27c81db682c1c662e086d03bf340e52",
-    "styles.css": "cd450a935f1ea3b251065d21821992a9567c90e9e5417e5e12973da612149fd5",
+    "index.html": "ddc12fe3017a99cd5d20c2f3f6113936a30d3a2f333d060246fa3e8875e1c481",
+    "styles.css": "8c3ff9eba1060a80b9ae165c4121c4271f556691bf1e79ba97b23190248548cc",
     "qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
-    "album-core.js": "5c0d556a3386e4e4028c088e800ce100a848c79305ecbf3527d4e71370567d2e",
+    "album-core.js": "907c09fbe13e2d5c526164113379de78d123cef44e0e8bf1aae7164b89268e75",
     "updates.js": "2b234c2b3169e08d8bc10db1f0674cd15484c94f7064ebf68003c5fd8e04e36a",
-    "app.js": "0bb4da702f9df6139c97c4aea37d2a8b9e75fbc7b0e47148c188de912dc761e2",
+    "app.js": "53adcc69455485c5125749975523d6e770a4210eee7b3a5b76b3e957a2e96ea0",
     "album.webmanifest": "a5b8a2eec700695e6db6c89457bb0872cbc3b0ad55c067d6b5912f02a3916ffb",
-    "icon.png": "e9d8546feb976c306f6190bbedc0549f5976fc60d74294facbdb984b7a23151f",
-    "icon-large.png": "23ce29cd2d0c8f039d5bada54a00175024a7f9bc8a4dcdb2faa55efde5e3d912",
+    "icon.png": "7e1ecdfdbce8867add0c1ea282d741c913f8f686f8345d80787fd6d93dfebb30",
+    "icon-large.png": "8c83f6d1cd33ee3eb8e5b1b898feddf54252f9c2e841666a5467e5bfcb466e59",
     "demo/lake.jpg": "7353d9ed00bd942a2a3b3107df7eaa0a34c503010a8f7fb2c75c457e82c49d23",
     "demo/lake-thumb.jpg": "1de07688e8d0bfd0fad99f9ac928982edd1014ce3270f6fa4c1f560d392c54b1",
     "demo/coffee.jpg": "e7cab722349a7d0bff2f7f60120a5a1afc3bf50e5a53b63771797f92b59427ef",
     "demo/coffee-thumb.jpg": "8ccef49e5ab80110a3e16c50ba1bf4af284ffc5e2ed4da3e018c1f5d29debacb",
     "demo/flowers.jpg": "df391e7943b423d99e726864ef463aea1fb2bd3db468bce6e8f86b868ac481bd",
-    "demo/flowers-thumb.jpg": "446efdca61782e963428c78b5ce0a9e27b6abba9766862e882b86c194468c490"
+    "demo/flowers-thumb.jpg": "446efdca61782e963428c78b5ce0a9e27b6abba9766862e882b86c194468c490",
+    "collage-editor.js": "1cd09f9795f99cd292df3a1a99025f6b9383a173089d58666f653e5e45c88782",
+    "apple-touch-icon.png": "0dd3fb89869766fa9d7e9c3550fe1087c2080c72c6768bad68adf12df267029f"
   }
 };
 

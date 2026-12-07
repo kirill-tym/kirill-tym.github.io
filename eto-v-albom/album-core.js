@@ -5,6 +5,7 @@ const Album = (() => {
   const MM_PER_INCH = 25.4;
   const PAPER_MM = [100, 148];
   const PAPER_COLORS = { white: "#ffffff", cream: "#fff4e3", rose: "#f6e2de" };
+  const HEX_COLOR = /^#[0-9a-f]{6}$/i;
   const AUDIO_LIMIT = 15 * 1024 * 1024;
   const ARCHIVE_LIMIT = 160 * 1024 * 1024;
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
@@ -33,6 +34,10 @@ const Album = (() => {
       && localDate(new Date(value + "T12:00:00")) === value;
   }
 
+  function cleanTime(value) {
+    return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : "";
+  }
+
   function newId() {
     if (globalThis.crypto?.randomUUID) return crypto.randomUUID();
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
@@ -48,7 +53,7 @@ const Album = (() => {
 
   function makeCard(values = {}) {
     return {
-      id: newId(), added: Date.now(), name: "Фото", date: localDate(), caption: "",
+      id: newId(), added: Date.now(), name: "Фото", date: localDate(), time: "", caption: "",
       image: null, thumbnail: null, width: 0, height: 0, demo: false, printed: false,
       rotate: 0, zoom: 1, cropX: 0, cropY: 0, fit: "cover", showDate: true,
       myMemory: "", otherMemory: "", audio: null, audioName: "", audioLink: "", revealed: false,
@@ -61,10 +66,103 @@ const Album = (() => {
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   }
 
+  function collageRows(columns, weights = columns.map(() => 1)) {
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    let top = 0;
+    return columns.flatMap((count, row) => {
+      const height = weights[row] / total;
+      const cells = Array.from({ length: count }, (_, column) => ({
+        x: column / count, y: top, width: 1 / count, height
+      }));
+      top += height;
+      return cells;
+    });
+  }
+
+  const transposeCells = cells => cells.map(({ x, y, width, height }) => ({
+    x: y, y: x, width: height, height: width
+  }));
+
+  const collageTemplates = [
+    { id: "single", title: "Один кадр", cells: collageRows([1]) },
+    { id: "two-rows", title: "Два фото", cells: collageRows([1, 1]) },
+    { id: "two-columns", title: "Рядом", cells: collageRows([2]) },
+    { id: "two-feature-top", title: "Главный сверху", cells: collageRows([1, 1], [2, 1]) },
+    { id: "two-feature-left", title: "Главный слева", cells: transposeCells(collageRows([1, 1], [2, 1])) },
+    { id: "three-rows", title: "Три ряда", cells: collageRows([1, 1, 1]) },
+    { id: "three-columns", title: "Три колонки", cells: collageRows([3]) },
+    { id: "three-feature-top", title: "Главный сверху", cells: collageRows([1, 2], [3, 2]) },
+    { id: "three-feature-bottom", title: "Главный снизу", cells: collageRows([2, 1], [2, 3]) },
+    { id: "three-feature-left", title: "Главный слева", cells: transposeCells(collageRows([1, 2], [3, 2])) },
+    { id: "three-feature-right", title: "Главный справа", cells: transposeCells(collageRows([2, 1], [2, 3])) },
+    { id: "four-grid", title: "Сетка 2 × 2", cells: collageRows([2, 2]) },
+    { id: "four-rows", title: "Четыре ряда", cells: collageRows([1, 1, 1, 1]) },
+    { id: "four-columns", title: "Четыре колонки", cells: collageRows([4]) },
+    { id: "four-feature-top", title: "Большой и три", cells: collageRows([1, 3], [3, 2]) },
+    { id: "four-feature-left", title: "Три справа", cells: transposeCells(collageRows([1, 3], [3, 2])) },
+    { id: "five-two-three", title: "Два сверху", cells: collageRows([2, 3]) },
+    { id: "five-three-two", title: "Три сверху", cells: collageRows([3, 2]) },
+    { id: "five-feature", title: "Большой и четыре", cells: collageRows([1, 2, 2], [2, 1, 1]) },
+    { id: "five-feature-left", title: "Главный слева", cells: transposeCells(collageRows([1, 2, 2], [2, 1, 1])) },
+    { id: "six-two", title: "Сетка 2 × 3", cells: collageRows([2, 2, 2]) },
+    { id: "six-three", title: "Сетка 3 × 2", cells: collageRows([3, 3]) },
+    { id: "six-step", title: "Ступени", cells: collageRows([1, 2, 3]) },
+    { id: "seven-two", title: "Три снизу", cells: collageRows([2, 2, 3]) },
+    { id: "seven-three", title: "Три сверху", cells: collageRows([3, 2, 2]) },
+    { id: "seven-feature", title: "Главный и шесть", cells: collageRows([1, 3, 3], [2, 1, 1]) },
+    { id: "eight-two", title: "Сетка 2 × 4", cells: collageRows([2, 2, 2, 2]) },
+    { id: "eight-four", title: "Сетка 4 × 2", cells: collageRows([4, 4]) },
+    { id: "eight-mixed", title: "Два сверху", cells: collageRows([2, 3, 3]) },
+    { id: "nine-grid", title: "Сетка 3 × 3", cells: collageRows([3, 3, 3]) },
+    { id: "nine-step", title: "Ступени", cells: collageRows([2, 3, 4]) }
+  ];
+
+  function collageTemplate(id) {
+    return collageTemplates.find(template => template.id === id) || collageTemplates[1];
+  }
+
+  function normalizeCollage(value) {
+    const template = collageTemplate(value?.template).id;
+    const orientation = ["auto", "portrait", "landscape"].includes(value?.orientation) ? value.orientation : "portrait";
+    const slots = Array.isArray(value?.slots) ? Array.from(value.slots.slice(0, 9), slot => ({
+      cardId: typeof slot?.cardId === "string" ? slot.cardId : "",
+      fit: slot?.fit === "contain" ? "contain" : "cover",
+      zoom: Number.isFinite(slot?.zoom) ? clamp(slot.zoom, 1, 2.5) : null,
+      cropX: Number.isFinite(slot?.cropX) ? clamp(slot.cropX, -1, 1) : null,
+      cropY: Number.isFinite(slot?.cropY) ? clamp(slot.cropY, -1, 1) : null,
+      showCaption: slot?.showCaption !== false,
+      caption: typeof slot?.caption === "string" ? slot.caption.slice(0, 120) : null,
+      showDate: slot?.showDate === true,
+      date: typeof slot?.date === "string" ? (validDate(slot.date) ? slot.date : "") : null,
+      time: typeof slot?.time === "string" ? cleanTime(slot.time) : null
+    })) : [];
+    return { template, orientation, framed: value?.framed !== false, slots };
+  }
+
+  function paperChoice(value) {
+    if (typeof value !== "string") return "cream";
+    if (Object.hasOwn(PAPER_COLORS, value)) return value;
+    return HEX_COLOR.test(value) ? value.toLowerCase() : "cream";
+  }
+
+  function paperColor(value) {
+    const choice = paperChoice(value);
+    return PAPER_COLORS[choice] || choice;
+  }
+
+  function captionColors(background) {
+    const channels = [1, 3, 5].map(offset => parseInt(background.slice(offset, offset + 2), 16) / 255)
+      .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+    const light = .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+    const ink = light < .179 ? "#ffffff" : "#000000";
+    return { color: ink, dateColor: ink };
+  }
+
   function getPageSize(cards, settings) {
-    const card = cards[0];
-    const landscape = settings.layout !== "pair" && (settings.orientation === "landscape" ||
-      (settings.orientation === "auto" && card && (card.rotate % 2 ? card.height > card.width : card.width > card.height)));
+    const card = cards.find(Boolean);
+    const orientation = settings.layout === "custom" ? settings.collage?.orientation : settings.orientation;
+    const landscape = settings.layout !== "pair" && (orientation === "landscape" ||
+      (orientation === "auto" && card && (card.rotate % 2 ? card.height > card.width : card.width > card.height)));
     const [widthMM, heightMM] = landscape ? [...PAPER_MM].reverse() : PAPER_MM;
     return { widthMM, heightMM, width: toPixels(widthMM), height: toPixels(heightMM), landscape: !!landscape };
   }
@@ -93,9 +191,9 @@ const Album = (() => {
     });
   }
 
-  function jpegExifDate(buffer) {
+  function jpegExifTimestamp(buffer) {
     const view = new DataView(buffer);
-    if (view.byteLength < 12 || view.getUint16(0) !== 0xffd8) return "";
+    if (view.byteLength < 12 || view.getUint16(0) !== 0xffd8) return {};
     for (let offset = 2; offset + 12 < view.byteLength;) {
       const marker = view.getUint16(offset);
       if (marker === 0xffda || marker === 0xffd9 || marker >>> 8 !== 0xff) break;
@@ -105,13 +203,13 @@ const Album = (() => {
       if (marker === 0xffe1 && view.getUint32(offset + 4) === 0x45786966) {
         const bytes = new Uint8Array(buffer, offset + 4, length - 2);
         const text = new TextDecoder("latin1").decode(bytes);
-        const match = text.match(/\b(\d{4}):(\d{2}):(\d{2}) \d{2}:\d{2}:\d{2}\b/);
-        const date = match?.slice(1).join("-");
-        if (validDate(date)) return date;
+        const match = text.match(/\b(\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}):\d{2}\b/);
+        const date = match?.slice(1, 4).join("-");
+        if (validDate(date)) return { date, time: cleanTime(match[4]) };
       }
       offset = end;
     }
-    return "";
+    return {};
   }
 
   function encodeJPEG(canvas, quality = 0.95) {
@@ -156,9 +254,9 @@ const Album = (() => {
     const { width, height } = canvas;
     const thumbnail = await resized(180, 0.82);
     const exif = await file.slice(0, 192 * 1024).arrayBuffer();
-    const date = jpegExifDate(exif) || localDate(new Date(file.lastModified || Date.now()));
+    const { date = localDate(new Date(file.lastModified || Date.now())), time = "" } = jpegExifTimestamp(exif);
     return makeCard({
-      image: normalized, thumbnail, width, height, date,
+      image: normalized, thumbnail, width, height, date, time,
       name: file.name.replace(/\.[^.]+$/, "").slice(0, 100) || "Фото"
     });
   }
@@ -212,13 +310,21 @@ const Album = (() => {
     };
   }
 
-  function drawPhoto(context, image, card, frame) {
+  function cropAfterDrag(drag, clientX, clientY) {
+    const { x, y, cropX, cropY, scaleX, scaleY, overflowX, overflowY } = drag;
+    return {
+      cropX: overflowX > 1 ? clamp(cropX - 2 * (clientX - x) * scaleX / overflowX, -1, 1) : cropX,
+      cropY: overflowY > 1 ? clamp(cropY - 2 * (clientY - y) * scaleY / overflowY, -1, 1) : cropY
+    };
+  }
+
+  function drawPhoto(context, image, card, frame, background = "#fffdf8") {
     const draw = fitImage(card, image, frame);
     context.save();
     context.beginPath();
     context.rect(frame.x, frame.y, frame.width, frame.height);
     context.clip();
-    context.fillStyle = "#fffdf8";
+    context.fillStyle = background;
     context.fillRect(frame.x, frame.y, frame.width, frame.height);
     context.translate(draw.x + draw.width / 2, draw.y + draw.height / 2);
     context.rotate(card.rotate * Math.PI / 2);
@@ -272,10 +378,14 @@ const Album = (() => {
     }
   }
 
-  function drawCaption(context, card, box, { font, qrSize, maxLines }) {
+  const dateFontSize = font => Math.min(31, Math.round(font * .69));
+
+  function drawCaption(context, card, box, {
+    font, qrSize, maxLines, color = "#3f2d24", dateColor = "#6b5a4c",
+    dateText = card.showDate ? formatDate(card.date) : ""
+  }) {
     const cardLink = cleanLink(card.audioLink);
     const qrWidth = cardLink ? qrSize + 24 : 0;
-    const color = "#3f2d24";
     context.textBaseline = "top";
     context.fillStyle = color;
     const width = box.width - qrWidth;
@@ -297,13 +407,55 @@ const Album = (() => {
     }
     const lineHeight = font * 1.15;
     lines.forEach((line, index) => context.fillText(line, box.x, box.y + index * lineHeight));
-    const date = card.showDate ? formatDate(card.date) : "";
-    if (date) {
-      context.fillStyle = "#6b5a4c";
-      context.font = Math.min(31, Math.round(font * .69)) + "px sans-serif";
-      context.fillText(date, box.x, box.y + lines.length * lineHeight + (lines.length ? 11 : 1));
+    if (dateText) {
+      context.fillStyle = dateColor;
+      context.font = dateFontSize(font) + "px sans-serif";
+      context.fillText(dateText, box.x, box.y + lines.length * lineHeight + (lines.length ? 11 : 1), width);
     }
     if (cardLink) drawQR(context, cardLink, { x: box.x + box.width - qrSize, y: box.y - 12, size: qrSize });
+  }
+
+  function drawCollage(ctx, cards, images, config, size, background) {
+    const { width, height } = size;
+    const margin = config?.framed === false ? 0 : toPixels(4.5);
+    const gutter = margin ? toPixels(2) / 2 : 0;
+    const areaWidth = width - 2 * margin;
+    const areaHeight = height - 2 * margin;
+    const colors = captionColors(background);
+
+    return collageTemplate(config?.template).cells.map((cell, index) => {
+      const x = Math.round(margin + cell.x * areaWidth + (cell.x > .001 ? gutter : 0));
+      const y = Math.round(margin + cell.y * areaHeight + (cell.y > .001 ? gutter : 0));
+      const right = Math.round(margin + (cell.x + cell.width) * areaWidth - (cell.x + cell.width < .999 ? gutter : 0));
+      const bottom = Math.round(margin + (cell.y + cell.height) * areaHeight - (cell.y + cell.height < .999 ? gutter : 0));
+      const section = { x, y, width: right - x, height: bottom - y };
+      const card = cards[index];
+      const slot = config?.slots?.[index];
+      const caption = slot?.showCaption === false ? "" : (slot?.caption ?? card?.caption ?? "").trim();
+      const dateText = slot?.showDate ? [formatDate(slot.date ?? card?.date), cleanTime(slot.time ?? card?.time)]
+        .filter(Boolean).join(" · ") : "";
+      const font = Math.round(clamp(Math.min(section.width / 15, section.height / 8), 23, 43));
+      const maxLines = section.height >= 365 ? 2 : 1;
+      const inset = Math.round(clamp(section.width * .037, 14, 32));
+      const textPadding = Math.round(font * .42);
+      const captionHeight = caption ? font * 1.15 * maxLines : 0;
+      const dateHeight = dateText ? dateFontSize(font) * 1.2 + (caption ? 11 : 1) : 0;
+      const textHeight = caption || dateText ? Math.ceil(captionHeight + dateHeight + textPadding * 2) : 0;
+      const imageHeight = section.height - textHeight;
+      const photo = card && images[index] ? drawPhoto(ctx, images[index], {
+        ...card,
+        fit: slot?.fit ?? card.fit,
+        zoom: slot?.zoom ?? card.zoom,
+        cropX: slot?.cropX ?? card.cropX,
+        cropY: slot?.cropY ?? card.cropY
+      }, { ...section, height: imageHeight }, background) : null;
+      if (caption || dateText) {
+        drawCaption(ctx, { caption }, {
+          x: x + inset, y: y + imageHeight + textPadding, width: section.width - 2 * inset
+        }, { font, qrSize: 0, maxLines, dateText, ...colors });
+      }
+      return { ...section, photo };
+    });
   }
 
   function drawPage(canvas, cards, images, settings) {
@@ -314,13 +466,18 @@ const Album = (() => {
       canvas.height = height;
     }
     const ctx = canvas.getContext("2d", { alpha: false });
-    ctx.fillStyle = settings.layout === "full" ? "#fff" : PAPER_COLORS[settings.paper] || PAPER_COLORS.cream;
+    const background = settings.layout === "full" ? "#fff" : paperColor(settings.paper);
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingQuality = "high";
 
+    if (settings.layout === "custom") {
+      return { ...size, sections: drawCollage(ctx, cards, images, settings.collage, size, background) };
+    }
     let primary;
     const pad = toPixels(5.7);
     const photoWidth = width - 2 * pad;
+    const colors = HEX_COLOR.test(settings.paper) ? captionColors(background) : {};
     if (settings.layout === "full") {
       primary = drawPhoto(ctx, images[0], cards[0], { x: 0, y: 0, width, height });
     } else if (settings.layout === "pair") {
@@ -330,7 +487,7 @@ const Album = (() => {
         const top = pad + index * mid;
         const result = drawPhoto(ctx, images[index], card, { x: pad, y: top, width: photoWidth, height: photoHeight });
         if (index === 0) primary = result;
-        drawCaption(ctx, card, { x: pad, y: top + photoHeight + 21, width: photoWidth }, { font: 36, qrSize: 173, maxLines: 2 });
+        drawCaption(ctx, card, { x: pad, y: top + photoHeight + 21, width: photoWidth }, { font: 36, qrSize: 173, maxLines: 2, ...colors });
       });
       if (cards.length === 2) {
         ctx.strokeStyle = "#a28b79";
@@ -346,7 +503,7 @@ const Album = (() => {
       const photoHeight = Math.round(height * (landscape ? .715 : .79)) - pad;
       primary = drawPhoto(ctx, images[0], cards[0], { x: pad, y: pad, width: photoWidth, height: photoHeight });
       drawCaption(ctx, cards[0], { x: pad, y: pad + photoHeight + 37, width: photoWidth },
-        { font: 51, qrSize: 208, maxLines: landscape ? 2 : 3 });
+        { font: 51, qrSize: 208, maxLines: landscape ? 2 : 3, ...colors });
     }
     return { ...size, primary };
   }
@@ -462,7 +619,7 @@ const Album = (() => {
         id, image, width: decoded.naturalWidth, height: decoded.naturalHeight,
         added: safeNumber(item.added, 0, 8640000000000000, Date.now()),
         thumbnail: item.thumbnail ? dataToBlob(item.thumbnail, jpeg, 1024 * 1024) : null,
-        name: str(item.name, 100) || "Фото", date: validDate(item.date) ? item.date : "",
+        name: str(item.name, 100) || "Фото", date: validDate(item.date) ? item.date : "", time: cleanTime(item.time),
         caption: str(item.caption, 120), myMemory: str(item.myMemory, 1800), otherMemory: str(item.otherMemory, 1800),
         audio: item.audio ? dataToBlob(item.audio, /^(audio\/[\w.+-]+|video\/webm|application\/ogg)$/, AUDIO_LIMIT) : null,
         audioName: str(item.audioName, 100), audioLink: cleanLink(item.audioLink),
@@ -476,6 +633,7 @@ const Album = (() => {
   }
 
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, makeCard, preparePhoto, isAppleMobile,
-    getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage,
+    collageTemplates, collageTemplate, normalizeCollage, paperChoice, paperColor,
+    getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, cropAfterDrag,
     pdfFromPages, encodeArchive, decodeArchive };
 })();

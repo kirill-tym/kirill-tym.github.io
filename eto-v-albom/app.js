@@ -10,9 +10,10 @@ const useIcon = name => {
   return svg;
 };
 
+const DEFAULT_COLLAGE_DRAG_ANY = true;
 const state = {
   db: null, cards: [], selected: null, filter: "pending", partner: null,
-  settings: { layout: "caption", paper: "cream", orientation: "auto" }, busy: false,
+  settings: { layout: "caption", paper: "cream", orientation: "auto", collage: null, collageDragAny: DEFAULT_COLLAGE_DRAG_ANY }, busy: false,
   batchIds: new Set(), memory: null, liveAudio: null, recording: null, recordingPending: false,
   saving: 0, storageFailed: false
 };
@@ -23,7 +24,7 @@ const preview = byId("preview");
 const gallery = byId("gallery");
 const toast = byId("toast");
 let toastTimer;
-let previewFrame = 0;
+let previewPending = false;
 let previewTick = 0;
 let previewGeometry = null;
 let drag = null;
@@ -174,33 +175,55 @@ function choosePartner(card) {
 }
 
 function activePage() {
+  if (state.settings.layout === "custom") return CollageEditor.cardsFor(state.settings.collage, state.cards);
   const card = current();
   if (!card) return [];
   const partner = state.settings.layout === "pair" ? choosePartner(card) : null;
   return partner ? [card, partner] : [card];
 }
 
+function imagesForPage(cards) {
+  return Promise.all(cards.map(card => card ? sourceImage(card) : null));
+}
+
 function renderEditor() {
   const card = current();
-  byId("editor").disabled = !card;
-  byId("studio-footer").hidden = !card;
-  byId("paper").hidden = !card;
-  byId("preview-empty").hidden = !!card;
+  const { layout, orientation, paper, collage } = state.settings;
+  const custom = layout === "custom";
+  const pair = layout === "pair";
+  const pageCards = activePage().filter(Boolean);
+  const hasPage = pageCards.length > 0;
+  byId("editor").disabled = false;
+  byId("studio-footer").hidden = !hasPage;
+  byId("paper").hidden = !hasPage;
+  byId("preview-empty").hidden = hasPage;
+  byId("rotate-photo").hidden = custom || !card;
   byId("export-backup").disabled = !state.cards.length;
   byId("remove-photo").disabled = !card;
   for (const button of document.querySelectorAll("[data-layout]")) {
-    button.setAttribute("aria-pressed", button.dataset.layout === state.settings.layout);
+    const option = button.dataset.layout;
+    button.setAttribute("aria-pressed", option === layout || (pair && option === "custom"));
+    button.disabled = !card && option !== "custom";
   }
-  for (const button of document.querySelectorAll("[data-paper]")) {
-    button.setAttribute("aria-pressed", button.dataset.paper === state.settings.paper);
+  byId("pair-options").hidden = !pair || !card;
+  byId("photo-controls").hidden = custom || !card;
+  byId("applied-collage").hidden = !custom;
+  if (custom) {
+    const template = Album.collageTemplate(collage?.template);
+    byId("applied-collage").textContent = template.title + " · " + CollageEditor.sectionLabel(template.cells.length);
   }
-  byId("pair-options").hidden = state.settings.layout !== "pair";
-  byId("orientation").disabled = state.settings.layout === "pair";
-  byId("orientation").value = state.settings.orientation;
+  byId("orientation").disabled = pair;
+  byId("orientation").value = orientation;
+  byId("palette").hidden = layout === "full" || !hasPage;
+  mainPaper(paper);
+  byId("open-memory").disabled = !card;
+  for (const id of ["export-jpg", "export-pdf", "print-one", "toggle-printed"]) byId(id).disabled = !hasPage;
+  const printed = custom ? hasPage && pageCards.every(item => item.printed) : card?.printed;
+  byId("toggle-printed").querySelector("span").textContent = printed ? "Вернуть к печати" :
+    custom ? "Отметить коллаж" : "Отметить печать";
   if (!card) return;
 
-  const pairs = state.settings.layout === "pair";
-  if (pairs) {
+  if (pair) {
     const select = byId("partner");
     select.replaceChildren(new Option("Оставить пустым", ""), ...state.cards.filter(other => other.id !== card.id)
       .map(other => new Option(titleFor(other), other.id)));
@@ -213,33 +236,33 @@ function renderEditor() {
   byId("zoom").value = card.zoom;
   byId("zoom").disabled = card.fit === "contain";
   byId("zoom-value").value = Math.round(card.zoom * 100) + "%";
-  byId("date-visible").disabled = state.settings.layout === "full";
-  byId("palette").hidden = state.settings.layout === "full";
+  byId("date-visible").disabled = layout === "full";
   byId("memory-status").textContent = card.revealed ? "Воспоминание открыто" :
     hasMemory(card) ? "Вторая версия ждёт внутри" : "Добавить воспоминание";
-  byId("toggle-printed").querySelector("span").textContent = card.printed ? "Вернуть к печати" : "Отметить печать";
 }
 
 async function paintPreview() {
   const revision = ++previewTick;
   const cards = activePage();
-  if (!cards.length) {
+  const pageCards = cards.filter(Boolean);
+  if (!pageCards.length) {
     previewGeometry = null;
     return;
   }
   const settings = { ...state.settings };
   try {
-    const images = await Promise.all(cards.map(sourceImage));
+    const images = await imagesForPage(cards);
     if (revision !== previewTick) return;
     previewGeometry = Album.drawPage(preview, cards, images, settings);
     const { landscape, widthMM, heightMM, primary } = previewGeometry;
     byId("paper").classList.toggle("landscape", landscape);
     byId("paper-label").textContent = widthMM + " × " + heightMM + " мм";
-    const canPan = cards[0].fit === "cover" && (primary.overflowX > 1 || primary.overflowY > 1);
+    const canPan = !!primary && cards[0].fit === "cover" && (primary.overflowX > 1 || primary.overflowY > 1);
     preview.classList.toggle("pannable", canPan);
-    byId("preview-note").textContent = canPan ? "Перетащи снимок внутри рамки." :
-      cards[0].fit === "contain" ? "Виден весь снимок." : "Увеличь масштаб, чтобы сместить кадр.";
-    preview.setAttribute("aria-label", "Лист для печати " + widthMM + " на " + heightMM + " мм. " + cards.map(titleFor).join("; "));
+    byId("preview-note").textContent = settings.layout === "custom" ? "Кадры и подписи меняются в «Кастомизации»." :
+      canPan ? "Перетащи снимок внутри рамки." :
+        cards[0].fit === "contain" ? "Виден весь снимок." : "Увеличь масштаб, чтобы сместить кадр.";
+    preview.setAttribute("aria-label", "Лист для печати " + widthMM + " на " + heightMM + " мм. " + pageCards.map(titleFor).join(". "));
   } catch (error) {
     if (revision === previewTick) failure(error);
   }
@@ -247,9 +270,11 @@ async function paintPreview() {
 
 function queuePreview() {
   ++previewTick;
-  if (previewFrame) return;
-  previewFrame = requestAnimationFrame(() => {
-    previewFrame = 0;
+  if (previewPending) return;
+  previewPending = true;
+  const schedule = document.hidden ? queueMicrotask : requestAnimationFrame;
+  schedule(() => {
+    previewPending = false;
     paintPreview();
   });
 }
@@ -327,7 +352,7 @@ async function renderSheets(pages, settings) {
   const canvas = document.createElement("canvas");
   const results = [];
   for (const cards of pages) {
-    const images = await Promise.all(cards.map(sourceImage));
+    const images = await imagesForPage(cards);
     const page = Album.drawPage(canvas, cards, images, settings);
     const blob = await Album.withPrintDensity(await Album.encodeJPEG(canvas));
     results.push({ ...page, blob });
@@ -390,12 +415,13 @@ async function preparePrint(sheets, name) {
 }
 
 function runOne(kind, button) {
-  const pages = [activePage().map(card => ({ ...card }))];
-  if (!pages[0].length) return;
+  const cards = activePage().map(card => card ? { ...card } : null);
+  const first = cards.find(Boolean);
+  if (!first) return;
   const settings = { ...state.settings };
   withBusy(button, async () => {
-    const sheets = await renderSheets(pages, settings);
-    const name = printableName(pages[0][0]);
+    const sheets = await renderSheets([cards], settings);
+    const name = settings.layout === "custom" ? "Kollazh-" + Album.localDate() : printableName(first);
     if (kind === "jpg") {
       download(sheets[0].blob, name + ".jpg");
       notice("JPG готов. Его можно открыть и отправить на печать.");
@@ -472,7 +498,7 @@ function renderBatch() {
 function openBatch() {
   fillBatchPeriods();
   state.batchIds = new Set(waiting().map(card => card.id));
-  byId("batch-layout").value = state.settings.layout;
+  byId("batch-layout").value = state.settings.layout === "custom" ? "caption" : state.settings.layout;
   renderBatch();
   byId("batch-dialog").showModal();
 }
@@ -681,6 +707,24 @@ document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => button.closest("dialog").close());
 });
 byId("open-help").onclick = () => byId("help-dialog").showModal();
+const dragMode = byId("collage-drag-any");
+const settingsStatus = byId("settings-status");
+byId("open-settings").onclick = () => {
+  dragMode.checked = state.settings.collageDragAny;
+  settingsStatus.textContent = "";
+  byId("settings-dialog").showModal();
+};
+dragMode.onchange = () => {
+  state.settings.collageDragAny = dragMode.checked;
+  settingsStatus.textContent = "";
+  saveSettings();
+};
+byId("reset-settings").onclick = () => {
+  state.settings.collageDragAny = DEFAULT_COLLAGE_DRAG_ANY;
+  dragMode.checked = DEFAULT_COLLAGE_DRAG_ANY;
+  settingsStatus.textContent = "Настройки сброшены.";
+  saveSettings();
+};
 byId("open-files").onclick = () => {
   byId("delete-confirm").hidden = true;
   byId("files-dialog").showModal();
@@ -717,11 +761,9 @@ byId("clear-demo").onclick = () => withBusy(byId("clear-demo"), async () => {
 });
 byId("layout-options").onclick = event => {
   const option = event.target.closest("[data-layout]");
-  if (option) changeSettings({ layout: option.dataset.layout });
-};
-byId("palette").onclick = event => {
-  const option = event.target.closest("[data-paper]");
-  if (option) changeSettings({ paper: option.dataset.paper });
+  if (!option) return;
+  if (option.dataset.layout === "custom") collageEditor.open();
+  else changeSettings({ layout: option.dataset.layout });
 };
 byId("orientation").onchange = event => changeSettings({ orientation: event.target.value });
 byId("partner").onchange = event => {
@@ -748,7 +790,8 @@ byId("date-visible").onchange = event => changeCard({ showDate: event.target.che
 
 preview.addEventListener("pointerdown", event => {
   const card = current();
-  if (!card || !preview.classList.contains("pannable") || event.button !== 0) return;
+  if (!card || state.settings.layout === "custom" || !previewGeometry?.primary ||
+      !preview.classList.contains("pannable") || event.button !== 0) return;
   const bounds = preview.getBoundingClientRect();
   const { frame, overflowX, overflowY } = previewGeometry.primary;
   const scaleX = preview.width / bounds.width;
@@ -763,8 +806,7 @@ preview.addEventListener("pointerdown", event => {
 preview.addEventListener("pointermove", event => {
   const card = current();
   if (!drag || event.pointerId !== drag.pointer || card?.id !== drag.id) return;
-  if (drag.overflowX > 1) card.cropX = Album.clamp(drag.cropX - 2 * (event.clientX - drag.x) * drag.scaleX / drag.overflowX, -1, 1);
-  if (drag.overflowY > 1) card.cropY = Album.clamp(drag.cropY - 2 * (event.clientY - drag.y) * drag.scaleY / drag.overflowY, -1, 1);
+  Object.assign(card, Album.cropAfterDrag(drag, event.clientX, event.clientY));
   queuePreview();
 });
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
@@ -780,6 +822,15 @@ for (const [id, kind] of [["export-jpg", "jpg"], ["export-pdf", "pdf"], ["print-
   byId(id).onclick = event => runOne(kind, event.currentTarget);
 }
 byId("toggle-printed").onclick = event => {
+  if (state.settings.layout === "custom") {
+    const cards = [...new Set(activePage().filter(Boolean))];
+    const printed = cards.some(card => !card.printed);
+    withBusy(event.currentTarget, async () => {
+      await markCards(cards.filter(card => card.printed !== printed), printed);
+      notice(printed ? "Коллаж отмечен как напечатанный." : "Кадры снова в очереди на печать.");
+    });
+    return;
+  }
   const card = current();
   if (card) withBusy(event.currentTarget, async () => {
     const printed = !card.printed;
@@ -917,8 +968,10 @@ async function start() {
       });
     }
     if (last) {
-      if (["caption", "full", "pair"].includes(last.layout)) state.settings.layout = last.layout;
-      if (["cream", "white", "rose"].includes(last.paper)) state.settings.paper = last.paper;
+      if (["caption", "full", "pair", "custom"].includes(last.layout)) state.settings.layout = last.layout;
+      state.settings.paper = Album.paperChoice(last.paper);
+      state.settings.collage = last.collage ? Album.normalizeCollage(last.collage) : null;
+      if (typeof last.collageDragAny === "boolean") state.settings.collageDragAny = last.collageDragAny;
       if (["auto", "portrait", "landscape"].includes(last.orientation)) state.settings.orientation = last.orientation;
       if (last.filter === "printed") state.filter = last.filter;
       state.selected = last.selected;
@@ -934,10 +987,26 @@ async function start() {
   refresh();
   byId("add-photos").disabled = false;
   byId("gallery-add").disabled = false;
+  byId("open-settings").disabled = false;
   AlbumRelease.mount({
     canReload: () => state.db && !state.storageFailed && !state.saving && !state.busy &&
       !state.recording && !state.recordingPending && !drag && !document.querySelector("dialog[open]")
   });
 }
+
+const mainPaper = CollageEditor.bindPalette(byId("palette"), paper => changeSettings({ paper }));
+const collageEditor = CollageEditor.mount({
+  getCards: () => state.cards,
+  getSelection: () => state.selected,
+  getSettings: () => state.settings,
+  titleFor,
+  loadImage: sourceImage,
+  onApply: (collage, paper) => changeSettings({ layout: "custom", collage, paper }),
+  onAddPhoto: async file => {
+    const card = await Album.preparePhoto(file);
+    await addCards([card]);
+    return card;
+  }
+});
 
 start();

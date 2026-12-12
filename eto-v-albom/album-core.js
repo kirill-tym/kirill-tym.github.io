@@ -1064,7 +1064,7 @@ const Album = (() => {
   }
 
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
-    collageTemplates, collageTemplate, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle, cleanSignature, drawInk, cleanAdjust,
+    collageTemplates, collageTemplate, collageSections, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle, cleanSignature, drawInk, cleanAdjust,
     getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, drawPhoto, drawInscription, drawGiftQR, wrappedText, fitImage, toPixels, cropAfterDrag, beginPinch, cropAfterPinch,
     supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
 })();

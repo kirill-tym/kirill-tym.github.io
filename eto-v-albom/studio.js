@@ -203,7 +203,8 @@ const Studio = (() => {
     if (upload) {
       const files = input("", "file");
       files.accept = "image/*";
-      files.multiple = files.hidden = true;
+      files.multiple = limit !== 1;
+      files.hidden = true;
       const add = button("Добавить фото", () => files.click(), "text-button","plus");
       files.onchange = () => {
         const batch = Array.from(files.files);
@@ -213,7 +214,7 @@ const Studio = (() => {
           const extra = await importImages(batch);
           if (!extra.length || !d.open) return;
           cards = personal();
-          if (![...selected].some(id => cards.some(c => c.id === id))) selected.clear();
+          if (limit===1 || ![...selected].some(id => cards.some(c => c.id === id))) selected.clear();
           for (const c of extra) if (selected.size < limit) selected.add(c.id);
           filter.value = "all";
           search.value = "";

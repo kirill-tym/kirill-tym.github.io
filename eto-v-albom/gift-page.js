@@ -203,7 +203,7 @@ async function openGift() {
       if (event.target.matches("input,audio")) return;
       if (event.key==="ArrowRight")move(position+1);
       if (event.key==="ArrowLeft")move(position-1);
-      if (event.key==="Escape")element("book-play").matches('[aria-pressed=true]') && element("book-play").click();
+      if (event.key==="Escape" && element("book-play").getAttribute("aria-pressed")==="true") element("book-play").click();
     });
     let from=null;
     const cover=element("gift-photo").parentElement;

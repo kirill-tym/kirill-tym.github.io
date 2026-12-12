@@ -24,6 +24,21 @@ const PrintLayouts = (() => {
   const monthNames = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
   const rect = (x,y,width,height) => ({x,y,width,height});
   const mm = Album.toPixels;
+  const miniCells = {4:[2,2,45,65],6:[2,3,43,43],9:[3,3,30,44],16:[4,4,22,32]};
+
+  // These bounds include every possible crop of the chosen sheet. Extra
+  // space for captions may reduce the final photo, never enlarge it.
+  function frameBounds(page,o) {
+    if (page.layout) return Album.collageSections(page.layout,page.size);
+    const {width:w,height:h}=page.size;
+    let bounds;
+    if (o.type==="mini") {
+      const [,,width,height]=miniCells[o.variant];
+      bounds={width:mm(width),height:mm(height)};
+    } else if (o.type==="booth") bounds={width:w/2,height:h/Number(o.variant)};
+    else if (o.type==="instant" && o.variant==="4") bounds={width:w/2,height:w/2};
+    return bounds ? page.list.map(()=>bounds) : null;
+  }
 
   function config(type) {
     return { type, variant:types[type][2][0][0], tone:"milk", font:"marck", fit:"cover",
@@ -44,8 +59,8 @@ const PrintLayouts = (() => {
     let groups = [];
     const cap = capacity(o);
     const series = o.type === "series";
-    if (o.type === "calendar" && o.variant === "12") {
-      groups = Array.from({length:12},(_,i) => [cards[i%cards.length]]);
+    if (o.type === "calendar") {
+      groups = Array.from({length:o.variant==="12"?12:1},(_,i) => [cards[i%cards.length]]);
     } else if (series) {
       // Balance the tail: nine pictures with a limit of four make 3+3+3, never 4+4+1.
       const count = Math.ceil(cards.length / cap);
@@ -259,7 +274,7 @@ const PrintLayouts = (() => {
       if (cols>1) cut(ctx,o,cw,0,cw,h);
       if (rows>1) cut(ctx,o,0,ch,w,ch);
     } else if (o.type==="mini") {
-      const [cols,rows,width,height] = ({4:[2,2,45,65],6:[2,3,43,43],9:[3,3,30,44],16:[4,4,22,32]})[o.variant];
+      const [cols,rows,width,height] = miniCells[o.variant];
       const cw=mm(width),ch=mm(height),left=(w-cols*cw)/2,top=(h-rows*ch)/2;
       for(let i=0;i<cards.length;i++) photo(i,rect(left+i%cols*cw,top+Math.floor(i/cols)*ch,cw,ch));
       for(let x=0;x<=cols;x++) cut(ctx,o,left+x*cw,0,left+x*cw,h);
@@ -304,5 +319,5 @@ const PrintLayouts = (() => {
     }
     return result;
   }
-  return { types, palettes, families, config, capacity, arrange, applyEdits, draw };
+  return { types, palettes, families, config, capacity, arrange, applyEdits, frameBounds, draw };
 })();

@@ -475,7 +475,12 @@ function activePage() {
 }
 
 function imagesForPage(cards) {
-  return Promise.all(cards.map(card => card ? sourceImage(card) : null));
+  const page = new Map();
+  return Promise.all(cards.map(card => {
+    if (!card) return null;
+    if (!page.has(card.id)) page.set(card.id, sourceImage(card));
+    return page.get(card.id);
+  }));
 }
 
 function renderEditor() {

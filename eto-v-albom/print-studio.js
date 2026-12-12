@@ -73,11 +73,42 @@ const PrintStudio = (() => {
     b.append(textElement("span",title),control);
     return b;
   }
+  // Large sheets should not hold e.g. sixteen full camera originals. Keep
+  // one decode in flight and retain a raster with at least a 35% sampling
+  // margin over the maximum print crop. Measurement stays in source pixels.
+  async function loadSheet(page,o,cancelled=()=>false) {
+    const frames=PrintLayouts.frameBounds(page,o);
+    if(!frames)return imagesForPage(page.list);
+    const unique=new Map();
+    let volume=0;
+    for(const [i,c] of page.list.entries()) {
+      if(!c)continue;
+      const frame=frames[i];
+      const need=c.rotate%2 ? {width:frame.height,height:frame.width} : frame;
+      const prior=unique.get(c.id);
+      if(!prior)volume+=c.width*c.height*4;
+      unique.set(c.id,{card:c,width:Math.max(prior?.width||0,need.width),height:Math.max(prior?.height||0,need.height)});
+    }
+    if(unique.size<3||volume<=48*1024*1024)return imagesForPage(page.list);
+    const ready=new Map();
+    for (const [id,{card,width,height}] of unique) {
+      if(cancelled())throw new DOMException("Отменено","AbortError");
+      const raw=await PhotoLab.source(card);
+      const w=raw.naturalWidth,h=raw.naturalHeight;
+      const scale=1.35*Math.max(width/w,height/h)*Math.max(card.zoom||1,1);
+      if(scale>=.9) {ready.set(id,raw);continue;}
+      const compact=PhotoLab.raster(raw,0,Math.ceil(Math.max(w,h)*scale));
+      compact.naturalWidth=w;compact.naturalHeight=h;
+      ready.set(id,compact);
+      if(raw instanceof HTMLCanvasElement) raw.width=raw.height=1;
+    }
+    return page.list.map(c=>c?ready.get(c.id):null);
+  }
   function open(type,initial=null,extra={}) {
     const o=Object.assign(config(type),extra);
     const [title,,variants]=types[type];
     let chosen=initial?.slice() || startSelection(type,o);
-    let pages=[], position=0, generation=0, ready=null, drag=null;
+    let pages=[], position=0, generation=0, ready=null, drag=null, surface=null, yearPhotos=[];
     const d=panel("format-studio",title,"","format-dialog");
     d.dataset.format=type;
     const head=d.firstChild;
@@ -122,6 +153,7 @@ const PrintStudio = (() => {
     variant.id="format-variant";
     if (variants.length>1) controls.append(field(type==="postcard"?"Повод":"Вариант",variant));
     variant.onchange=()=>{
+      const previous=o.variant;
       o.variant=variant.value;
       if (type==="postcard") {
         o.heading=variant.selectedOptions[0].text;
@@ -131,9 +163,15 @@ const PrintStudio = (() => {
         else if (o.variant==="thanks") setTone("mint");
         else setTone("milk");
       }
-      if(type==="calendar" && o.variant==="12" && chosen.length===1) {
-        const source=catalog();
-        chosen=chosen.concat(source.filter(c=>c.id!==chosen[0].id)).slice(0,12);
+      if(type==="calendar" && previous!==o.variant) {
+        if(o.variant==="1") {
+          yearPhotos=chosen.slice();
+          chosen=chosen.slice(0,1);
+        } else if(chosen.length===1) {
+          const source=yearPhotos.length && yearPhotos[0].id===chosen[0].id ? yearPhotos : catalog();
+          chosen=chosen.concat(source.filter(c=>c.id!==chosen[0].id)).slice(0,12);
+        }
+        position=0;
         thumbnails();
       }
       rebuild(true);
@@ -246,7 +284,7 @@ const PrintStudio = (() => {
       const existing=chosen.map(c=>c.id);
       const source=chosen[0]?.demo && !hasPhotos()?catalog():personal();
       Studio.choose({title:type==="compare"?"Снимки для сравнения":"Выбрать фото",cards:source,
-        initial:existing,upload:true,limit:type==="calendar"&&o.variant==="12"?12:Infinity,
+        initial:existing,upload:true,limit:type==="calendar"?Number(o.variant):Infinity,
         min:type==="compare" && source.length>1?2:1,accept:cards=>{
           chosen=cards;position=0;thumbnails();rebuild(true);
         }});
@@ -303,10 +341,20 @@ const PrintStudio = (() => {
       pageText.textContent=page?[page.size.widthMM+" × "+page.size.heightMM+" мм",pages.length>1?position+1+" / "+pages.length:""].filter(Boolean).join("   ·   "):"";
       cropNote.hidden=o.fit!=="cover" || !page;
       smart.hidden=cropNote.hidden;
-      if (!page) return;
+      if (!page) {surface=null;return;}
       for (const b of gallery.children) b.classList.toggle("active",page.list.some(c=>c&&c.id===b.dataset.id));
       try {
-        const [images]=await Promise.all([imagesForPage(page.list),printFonts]);
+        const key=JSON.stringify([o.variant,page.layout?.template,page.size.width,
+          page.list.map(c=>c&&[c.id,c.rotate,c.zoom,c.adjust])]);
+        if(surface?.key!==key) {
+          const entry={key};
+          surface=entry;
+          entry.promise=loadSheet(page,o,()=>!d.open||surface!==entry).catch(error=>{
+            if(surface===entry)surface=null;
+            throw error;
+          });
+        }
+        const [images]=await Promise.all([surface.promise,printFonts]);
         if (rev!==generation || !d.open) return;
         const geometry=draw(paper,page,images,o);
         sheet.style.setProperty("--aspect",String(paper.width/paper.height));
@@ -324,6 +372,7 @@ const PrintStudio = (() => {
     function output(kind,owner) {
       if (!ready || invalid() || state.busy) return;
       const all=kind==="jpg"?[pages[position]]:pages.slice();
+      const displayed=ready;
       const settings={...o,edits:new Map(o.edits)};
       const name="Album-"+type+"-"+Album.localDate();
       withBusy(owner,async()=>{
@@ -333,7 +382,7 @@ const PrintStudio = (() => {
         info.inert=true;
         try {
           await prepareBatch(all,"Готовим "+sheetLabel(all.length),async page=>{
-            const images=await imagesForPage(page.list);
+            const images=page===displayed.page?displayed.images:await loadSheet(page,settings);
             const geometry=draw(canvas,page,images,settings);
             const blob=await Album.withPrintDensity(await Album.encodeJPEG(canvas));
             const {cards,...size}=geometry;
@@ -375,10 +424,10 @@ const PrintStudio = (() => {
       });
     });
     paper.addEventListener("lostpointercapture",()=>{drag=null;if(d.open)paint();});
-    d.addEventListener("close",()=>{ generation++; ready=null;drag=null;paper.width=paper.height=1; });
+    d.addEventListener("close",()=>{ generation++; ready=null;surface=null;drag=null;paper.width=paper.height=1; });
     thumbnails();
     rebuild();
     return d;
   }
-  return { launcher, open, check };
+  return { launcher, open, check, loadSheet };
 })();

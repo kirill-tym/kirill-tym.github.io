@@ -20,8 +20,11 @@ function voicePlayer(blob) {
     seek.disabled = !known;
     seek.max = known ? audio.duration : 1;
     seek.value = known ? audio.currentTime : 0;
-    seek.setAttribute("aria-valuetext", formatTime(audio.currentTime));
-    element("duration").value = formatTime(audio.currentTime || audio.duration);
+    const elapsed = formatTime(audio.currentTime);
+    const total = known ? formatTime(audio.duration) : "";
+    seek.setAttribute("aria-valuetext", total ? elapsed + " из " + total : elapsed);
+    seek.style.setProperty("--played", (known ? 100 * audio.currentTime / audio.duration : 0) + "%");
+    element("duration").value = total ? elapsed + " / " + total : elapsed;
   }
   function showAction() {
     play.setAttribute("aria-label", audio.paused ? "Воспроизвести послание" : "Пауза");
@@ -32,7 +35,7 @@ function voicePlayer(blob) {
     voice.hidden = true;
     audio.hidden = false;
   }
-  for (const event of ["loadedmetadata", "timeupdate", "durationchange"]) audio.addEventListener(event, showTime);
+  for (const event of ["loadedmetadata", "timeupdate", "durationchange", "seeking"]) audio.addEventListener(event, showTime);
   for (const event of ["play", "pause", "ended"]) audio.addEventListener(event, showAction);
   audio.addEventListener("error", useNativeControls);
   play.addEventListener("click", () => {

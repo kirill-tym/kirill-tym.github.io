@@ -43,7 +43,8 @@ const CollageEditor = (() => {
     node.style.height = height * 100 + "%";
   }
 
-  function mount({ getCards, getSelection, getSettings, titleFor, loadImage, onApply, onAddPhoto }) {
+  function mount({ getCards, getSelection, getSettings, titleFor, thumbElement, loadImage,
+    getDraft, saveDraft, notice, onApply, onAddPhotos }) {
     const dialog = byId("collage-dialog");
     const counts = byId("collage-counts");
     const templates = byId("collage-templates");
@@ -65,6 +66,16 @@ const CollageEditor = (() => {
     const zoomValue = byId("collage-zoom-value");
     const status = byId("collage-status");
     const apply = byId("collage-apply");
+    const undo = byId("collage-undo");
+    const redo = byId("collage-redo");
+    const history = [];
+    const points = new Map();
+    let initial;
+    let cursor = 0;
+    let merged = "";
+    let importing = false;
+    let applied = false;
+    let thumbnailCards = [];
     let draft = null;
     let activeSlot = 0;
     let revision = 0;
@@ -97,7 +108,7 @@ const CollageEditor = (() => {
     const syncPaper = bindPalette(byId("collage-palette"), paper => {
       draft.paper = Album.paperChoice(paper);
       syncPaper(draft.paper);
-      queuePreview();
+      queuePreview("paper");
     });
 
     function fillSlots() {
@@ -116,6 +127,77 @@ const CollageEditor = (() => {
         assigned.add(cardId);
       }
     }
+
+    function updateActions() {
+      undo.disabled = importing || cursor === 0;
+      redo.disabled = importing || cursor >= history.length - 1;
+    }
+
+    // Settings and IDs only. Never duplicate the original photo or audio in history.
+    const snapshot = () => JSON.stringify({ ...Album.normalizeCollage(draft), paper: draft.paper });
+    function record(group) {
+      const value = snapshot();
+      if (history[cursor]?.value === value) return;
+      const key = group && group + activeSlot;
+      const now = performance.now();
+      if (!key || !cursor || key !== merged || now - history[cursor].time > 1000) {
+        history.splice(++cursor);
+        if (cursor > 48) { history.shift(); cursor--; }
+      }
+      history[cursor] = { value, slot: activeSlot, time: now };
+      merged = key;
+      updateActions();
+      if (!drag) persist();
+    }
+
+    function persist() {
+      const value = history[cursor]?.value;
+      if (!value || applied) return;
+      saveDraft(value === initial ? null : JSON.parse(value));
+    }
+
+    function resetHistory() {
+      initial = snapshot();
+      history.length = 0;
+      history.push({ value: initial, slot: activeSlot });
+      cursor = 0;
+      merged = "";
+      applied = false;
+    }
+
+    function redraw() {
+      renderedPage = null;
+      orientation.value = draft.orientation;
+      framing.value = draft.framed ? "frame" : "edge";
+      syncPaper(draft.paper);
+      renderTemplates();
+      renderSlotButtons();
+      renderInspector();
+      updateActions();
+      queuePreview();
+    }
+
+    function restore(step) {
+      if (!draft || importing || !history[cursor + step]) return;
+      stopDrag();
+      cursor += step;
+      merged = "";
+      draft = JSON.parse(history[cursor].value);
+      activeSlot = Math.min(count() - 1, history[cursor].slot);
+      persist();
+      redraw();
+    }
+
+    undo.onclick = () => restore(-1);
+    redo.onclick = () => restore(1);
+    dialog.addEventListener("keydown", event => {
+      if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) ||
+          event.target.matches("textarea,input:not([type=range])")) return;
+      if (event.code === "KeyZ" || event.code === "KeyY") {
+        event.preventDefault();
+        restore(event.shiftKey || event.code === "KeyY" ? 1 : -1);
+      }
+    });
 
     function renderTemplates() {
       const options = Album.collageTemplates.filter(item => item.cells.length === count());
@@ -161,23 +243,53 @@ const CollageEditor = (() => {
       zoomValue.value = Math.round(Number(zoom.value) * 100) + "%";
     }
 
+    function renderPhotos(all, card) {
+      if (thumbnailCards.length !== all.length || all.some((item, index) => item !== thumbnailCards[index])) {
+        thumbnailCards = all;
+        photo.replaceChildren(...all.map(item => {
+          const button = makeButton("", titleFor(item));
+          button.dataset.photo = item.id;
+          button.title = titleFor(item);
+          button.append(thumbElement(item));
+          return button;
+        }));
+      }
+      const used = activeSlots().map(item => item.cardId);
+      for (const button of photo.children) {
+        const selected = button.dataset.photo === card?.id;
+        const index = used.indexOf(button.dataset.photo);
+        button.setAttribute("aria-pressed", selected);
+        if (index < 0) delete button.dataset.used;
+        else button.dataset.used = String(index + 1);
+        button.setAttribute("aria-label", button.title + (index < 0 ? "" : ", в секции " + (index + 1)));
+      }
+      const chosen = photo.querySelector('[aria-pressed="true"]');
+      if (chosen) requestAnimationFrame(() => {
+        if (!chosen.isConnected || !photo.clientWidth) return;
+        if (chosen.offsetLeft < photo.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > photo.scrollLeft + photo.clientWidth) {
+          photo.scrollLeft = chosen.offsetLeft - (photo.clientWidth - chosen.offsetWidth) / 2;
+        }
+      });
+    }
+
     function renderInspector() {
       const selected = slot();
       const all = getCards();
       const card = all.find(item => item.id === selected.cardId);
       byId("collage-slot-title").textContent = "Секция " + (activeSlot + 1);
       byId("show-inspector").textContent = byId("collage-slot-title").textContent;
-      photo.replaceChildren(new Option("Пустая секция", ""),
-        ...all.map(item => new Option(titleFor(item), item.id)));
-      photo.value = card?.id || "";
+      renderPhotos(all, card);
+      byId("collage-empty").hidden = !card;
+      byId("collage-photo-options").hidden = !card;
       fit.value = selected.fit;
       byId("collage-zoom-control").hidden = !card || selected.fit !== "cover";
       zoom.value = selected.zoom ?? card?.zoom ?? 1;
       showZoom();
       captionEnabled.checked = selected.showCaption;
       caption.value = selected.caption ?? card?.caption ?? "";
-      caption.disabled = !selected.showCaption;
+      caption.hidden = !selected.showCaption;
       dateEnabled.checked = selected.showDate;
+      byId("collage-timestamp-fields").hidden = !selected.showDate;
       date.value = selected.date ?? card?.date ?? "";
       time.value = selected.time ?? card?.time ?? "";
       syncSelection();
@@ -202,11 +314,13 @@ const CollageEditor = (() => {
         overlay.push(frame);
       }
       slots.replaceChildren(...nav);
+      slots.style.setProperty("--slot-count", count());
       hitboxes.replaceChildren(...overlay);
       syncSelection();
     }
 
-    function queuePreview() {
+    function queuePreview(group = "") {
+      record(group);
       ++revision;
       apply.disabled = true;
       if (previewPending) return;
@@ -248,7 +362,7 @@ const CollageEditor = (() => {
         syncSelection();
         const assigned = cards.filter(Boolean).length;
         byId("collage-sheet-summary").textContent = sectionLabel(count()) + " · фото " + assigned + " из " + count();
-        apply.disabled = assigned === 0;
+        apply.disabled = importing || assigned === 0;
         if (status.dataset.kind === "preview") status.textContent = "";
       } catch (error) {
         if (stamp !== revision) return;
@@ -284,13 +398,23 @@ const CollageEditor = (() => {
 
     function startDrag(event) {
       const button = event.target.closest("[data-slot]");
-      if (!draft || !button || drag || event.button !== 0 || event.isPrimary === false) return;
-      suppressClick = false;
+      if (!draft || !button || importing || event.button !== 0) return;
       const index = Number(button.dataset.slot);
       const section = draft.slots[index];
-      const geometry = apply.disabled ? null : movablePhoto(index);
-      drag = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-      if (geometry) {
+      const geometry = renderedPage?.sections[index]?.photo;
+      if (drag) {
+        if (!drag.section || drag.button !== button || !geometry || points.size !== 1) return;
+        points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        button.setPointerCapture(event.pointerId);
+        drag.pinch = Album.beginPinch(geometry, points, canvas);
+        drag.moved = suppressClick = true;
+        return;
+      }
+      suppressClick = false;
+      points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      drag = { button, index, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+      if (geometry && !apply.disabled && section.fit === "cover" &&
+          (getSettings().collageDragAny !== false || index === activeSlot)) {
         const bounds = canvas.getBoundingClientRect();
         const card = getCards().find(item => item.id === section.cardId);
         if (card && bounds.width && bounds.height) {
@@ -305,28 +429,40 @@ const CollageEditor = (() => {
     }
 
     function movePhoto(event) {
-      if (!drag || event.pointerId !== drag.pointer) return;
+      if (!drag || !points.has(event.pointerId)) return;
+      points.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (!drag.moved) {
         if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_THRESHOLD) return;
-        drag.moved = true;
-        suppressClick = true;
+        drag.moved = suppressClick = true;
         drag.button.classList.toggle("is-panning", !!drag.section);
       }
       if (!drag.section) return;
-      const next = Album.cropAfterDrag(drag, event.clientX, event.clientY);
-      const { section } = drag;
-      if (next.cropX === (section.cropX ?? drag.cropX) && next.cropY === (section.cropY ?? drag.cropY)) return;
+      const { section, pinch } = drag;
+      const next = pinch ? Album.cropAfterPinch(pinch, points) : Album.cropAfterDrag(drag, event.clientX, event.clientY);
+      if (!pinch && next.cropX === (section.cropX ?? drag.cropX) && next.cropY === (section.cropY ?? drag.cropY)) return;
       Object.assign(section, next);
-      queuePreview();
+      if (pinch && drag.index === activeSlot) {
+        zoom.value = section.zoom;
+        showZoom();
+      }
+      queuePreview("drag" + drag.index);
     }
 
     function stopDrag() {
+      if (drag?.moved && drag.section) {
+        merged = "";
+        persist();
+      }
       drag?.button.classList.remove("is-panning");
+      points.clear();
       drag = null;
     }
 
     function setSlotPhoto(section, cardId) {
-      if (section.cardId !== cardId) Object.assign(section, { cardId, zoom: null, cropX: null, cropY: null, date: null, time: null });
+      if (section.cardId === cardId) return;
+      const card = getCards().find(item => item.id === cardId);
+      Object.assign(section, { cardId, caption: null, zoom: null, cropX: null, cropY: null,
+        date: null, time: null, showDate: Boolean(card?.showDate) });
     }
 
     function setAllCaptions(visible) {
@@ -358,13 +494,20 @@ const CollageEditor = (() => {
     hitboxes.addEventListener("pointermove", movePhoto);
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
       hitboxes.addEventListener(type, event => {
-        if (!drag || event.pointerId !== drag.pointer) return;
+        if (!drag || !points.has(event.pointerId)) return;
         if (type === "pointerup") movePhoto(event);
         stopDrag();
       });
     }
-    photo.addEventListener("change", () => {
-      setSlotPhoto(slot(), photo.value);
+    photo.addEventListener("click", event => {
+      const button = event.target.closest("[data-photo]");
+      if (!button) return;
+      setSlotPhoto(slot(), button.dataset.photo);
+      renderInspector();
+      queuePreview();
+    });
+    byId("collage-empty").addEventListener("click", () => {
+      setSlotPhoto(slot(), "");
       renderInspector();
       queuePreview();
     });
@@ -376,19 +519,20 @@ const CollageEditor = (() => {
     zoom.addEventListener("input", () => {
       slot().zoom = Number(zoom.value);
       showZoom();
-      queuePreview();
+      queuePreview("zoom");
     });
     captionEnabled.addEventListener("change", () => {
       slot().showCaption = captionEnabled.checked;
-      caption.disabled = !captionEnabled.checked;
+      caption.hidden = !captionEnabled.checked;
       queuePreview();
     });
     caption.addEventListener("input", () => {
       slot().caption = caption.value;
-      queuePreview();
+      queuePreview("text");
     });
     dateEnabled.addEventListener("change", () => {
       slot().showDate = dateEnabled.checked;
+      byId("collage-timestamp-fields").hidden = !dateEnabled.checked;
       queuePreview();
     });
     for (const [field, key] of [[date, "date"], [time, "time"]]) {
@@ -410,40 +554,77 @@ const CollageEditor = (() => {
 
     byId("collage-load-photo").addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", async () => {
-      const file = fileInput.files[0];
+      const files = [...fileInput.files];
       fileInput.value = "";
-      if (!file || !draft) return;
-      const savedDraft = draft;
-      const assigned = slot();
-      const button = byId("collage-load-photo");
-      button.disabled = true;
+      if (!files.length || !draft || importing) return;
+      const wasDemo = getCards().some(card => card.demo);
+      stopDrag();
+      importing = true;
+      apply.disabled = true;
+      dialog.inert = true;
       status.textContent = "Открываем фото…";
       status.dataset.kind = "file";
       try {
-        const card = await onAddPhoto(file);
-        if (draft !== savedDraft) return;
-        setSlotPhoto(assigned, card.id);
+        const cards = await onAddPhotos(files);
         status.textContent = "";
-        renderInspector();
-        queuePreview();
+        if (!draft || !cards?.length) return;
+        let restoringPhotos = false;
+        if (wasDemo) {
+          // Never mix a personal print with sample photos, text or share links.
+          const saved = getDraft();
+          if (saved) {
+            restoringPhotos = true;
+            draft = { ...Album.normalizeCollage(saved), paper: Album.paperChoice(saved.paper) };
+            activeSlot = draft.slots.findIndex(item => !item.cardId);
+            if (activeSlot < 0 || activeSlot >= count()) activeSlot = 0;
+          } else {
+            draft.slots = [];
+            fillSlots();
+            for (const section of draft.slots) setSlotPhoto(section, "");
+          }
+          resetHistory();
+          // Nothing in the new library was printed or applied yet.
+          initial = "";
+        }
+        const order = restoringPhotos && slot().cardId ? [] : [activeSlot];
+        for (let i = 1; i < count(); i++) {
+          const index = (activeSlot + i) % count();
+          if (!draft.slots[index].cardId) order.push(index);
+        }
+        cards.slice(0, order.length).forEach((card, i) => setSlotPhoto(draft.slots[order[i]], card.id));
+        if (!order.length) status.textContent = "В черновике все места заняты. Новые фото добавлены в альбом.";
+        else if (cards.length > order.length) status.textContent = "Остальные фото добавлены в альбом.";
+        redraw();
       } catch (error) {
-        if (draft === savedDraft) status.textContent = error?.message || "Не удалось открыть фото.";
+        if (error?.name === "AbortError") status.textContent = "";
+        else status.textContent = error?.message || "Не удалось открыть фото.";
       } finally {
-        button.disabled = false;
+        importing = false;
+        dialog.inert = false;
+        updateActions();
+        if (draft) queuePreview();
       }
     });
 
     apply.addEventListener("click", () => {
-      if (!draft || apply.disabled) return;
+      if (!draft || apply.disabled || importing) return;
       onApply(Album.normalizeCollage(draft), draft.paper);
+      applied = true;
+      saveDraft(null);
       dialog.close();
     });
+    window.addEventListener("pagehide", () => { if (draft && drag) stopDrag(); });
+    dialog.addEventListener("cancel", event => { if (importing) event.preventDefault(); });
     dialog.addEventListener("close", () => {
       if (dialog.open) return;
       stopDrag();
+      if (!applied && getDraft()) notice("Черновик останется в редакторе коллажа.");
       renderedPage = null;
       previewImages.clear();
+      thumbnailCards = [];
+      photo.replaceChildren();
       draft = null;
+      history.length = 0;
       ++revision;
     });
 
@@ -451,24 +632,28 @@ const CollageEditor = (() => {
       if (dialog.open) return;
       const settings = getSettings();
       draft = { ...Album.normalizeCollage(settings.collage), paper: Album.paperChoice(settings.paper) };
-      if (!cardsFor(draft, getCards()).some(Boolean)) draft.slots = [];
+      if (!cardsFor(draft, getCards()).some(Boolean)) {
+        draft.slots = [];
+        draft.lettering = true;
+      }
       activeSlot = 0;
       suppressClick = false;
       status.textContent = "";
       inspectorMode(false);
       byId("collage-controls").scrollTop = 0;
       byId("collage-stage-note").textContent = settings.collageDragAny !== false
-        ? "Нажми на секцию для выбора. Перетащи фото, чтобы сместить кадр."
-        : "Выбери секцию, затем перетащи фото в ней.";
-      orientation.value = draft.orientation;
-      framing.value = draft.framed ? "frame" : "edge";
-      syncPaper(draft.paper);
+        ? "Выбери секцию касанием. Перетащи фото или разведи два пальца для увеличения."
+        : "Выбери секцию, затем перетащи фото или увеличь его двумя пальцами.";
       fillSlots();
-      renderTemplates();
-      renderSlotButtons();
-      renderInspector();
+      resetHistory();
+      const saved = getDraft();
+      if (saved) {
+        draft = { ...Album.normalizeCollage(saved), paper: Album.paperChoice(saved.paper) };
+        fillSlots();
+      }
       dialog.showModal();
-      queuePreview();
+      redraw();
+      if (saved) notice("Открыт черновик. Стрелка «Отменить» вернёт исходный макет.");
     }
 
     return { open };

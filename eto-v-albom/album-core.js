@@ -146,7 +146,8 @@ const Album = (() => {
       date: typeof slot?.date === "string" ? (validDate(slot.date) ? slot.date : "") : null,
       time: typeof slot?.time === "string" ? cleanTime(slot.time) : null
     })) : [];
-    return { template, orientation, framed: value?.framed !== false, slots };
+    return { template, orientation, framed: value?.framed !== false, slots,
+      ...(value?.lettering === true ? { lettering: true } : {}) };
   }
 
   function paperChoice(value) {
@@ -201,23 +202,68 @@ const Album = (() => {
     });
   }
 
-  function jpegExifTimestamp(buffer) {
+  // Read only the TIFF date tags. A photo editor often writes its own date
+  // before the camera's DateTimeOriginal. Keep the camera's local wall time.
+  function cameraTimestamp(buffer) {
+    const bytes = new Uint8Array(buffer);
     const view = new DataView(buffer);
-    if (view.byteLength < 12 || view.getUint16(0) !== 0xffd8) return {};
-    for (let offset = 2; offset + 12 < view.byteLength;) {
-      const marker = view.getUint16(offset);
-      if (marker === 0xffda || marker === 0xffd9 || marker >>> 8 !== 0xff) break;
-      const length = view.getUint16(offset + 2);
-      const end = offset + 2 + length;
-      if (length < 2 || end > view.byteLength) break;
-      if (marker === 0xffe1 && view.getUint32(offset + 4) === 0x45786966) {
-        const bytes = new Uint8Array(buffer, offset + 4, length - 2);
-        const text = new TextDecoder("latin1").decode(bytes);
-        const match = text.match(/\b(\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}):\d{2}\b/);
-        const date = match?.slice(1, 4).join("-");
-        if (validDate(date)) return { date, time: cleanTime(match[4]) };
+    const length = bytes.length;
+    const starts = (at, signature) => at >= 0 && at + signature.length <= length &&
+      signature.every((byte, index) => bytes[at + index] === byte);
+
+    function readTIFF(start, end) {
+      if (start + 8 > end) return null;
+      const little = starts(start, [73, 73, 42, 0]);
+      if (!little && !starts(start, [77, 77, 0, 42])) return null;
+      const short = index => view.getUint16(index, little);
+      const long = index => view.getUint32(index, little);
+      const field = (offset, tag) => {
+        if (offset < 8 || start + offset + 2 > end) return 0;
+        const count = short(start + offset);
+        if (count > 1024 || start + offset + 2 + count * 12 > end) return 0;
+        for (let i = 0; i < count; i++) {
+          const entry = start + offset + 2 + i * 12;
+          if (short(entry) === tag) return entry;
+        }
+        return 0;
+      };
+      const dateAt = entry => {
+        if (!entry || short(entry + 2) !== 2 || long(entry + 4) < 19) return null;
+        const index = start + long(entry + 8);
+        if (index + 19 > end) return null;
+        const stamp = String.fromCharCode(...bytes.subarray(index, index + 19));
+        const parts = stamp.match(/^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d):\d\d$/);
+        const date = parts?.slice(1, 4).join("-");
+        return validDate(date) ? { date, time: cleanTime(parts[4]) } : null;
+      };
+      const first = long(start + 4);
+      const pointer = field(first, 0x8769);
+      const exif = pointer && short(pointer + 2) === 4 ? long(pointer + 8) : 0;
+      return dateAt(field(exif, 0x9003)) || dateAt(field(first, 0x9003)) ||
+        dateAt(field(exif, 0x9004)) || dateAt(field(first, 0x0132));
+    }
+
+    const signature = [69, 120, 105, 102, 0, 0];
+    if (starts(0, [255, 216])) {
+      for (let offset = 2; offset + 4 <= length;) {
+        const marker = view.getUint16(offset);
+        if (marker === 0xffda || marker === 0xffd9 || marker >>> 8 !== 0xff) break;
+        const size = view.getUint16(offset + 2);
+        const end = offset + 2 + size;
+        if (size < 2 || end > length) break;
+        if (marker === 0xffe1 && starts(offset + 4, signature)) {
+          const stamp = readTIFF(offset + 10, end);
+          if (stamp) return stamp;
+        }
+        offset = end;
       }
-      offset = end;
+    } else if (starts(4, [102, 116, 121, 112])) {
+      // Some iPhone HEIF files expose an Exif header in the leading metadata.
+      for (let i = 0; i < length - 14; i++) {
+        if (bytes[i] !== 69 || !starts(i, signature)) continue;
+        const stamp = readTIFF(i + 6, length);
+        if (stamp) return stamp;
+      }
     }
     return {};
   }
@@ -262,9 +308,10 @@ const Album = (() => {
     };
     const normalized = await resized(3300, 0.94);
     const { width, height } = canvas;
-    const thumbnail = await resized(180, 0.82);
+    const thumbnail = await resized(280, 0.86);
+    canvas.width = canvas.height = 1;
     const exif = await file.slice(0, 192 * 1024).arrayBuffer();
-    const { date = localDate(new Date(file.lastModified || Date.now())), time = "" } = jpegExifTimestamp(exif);
+    const { date = localDate(new Date(file.lastModified || Date.now())), time = "" } = cameraTimestamp(exif);
     return makeCard({
       image: normalized, thumbnail, width, height, date, time,
       name: file.name.replace(/\.[^.]+$/, "").slice(0, 100) || "Фото", captionStyle: "hand"
@@ -300,7 +347,13 @@ const Album = (() => {
       transaction.oncomplete = () => resolve();
       transaction.onerror = event => reject(event.target.error || transaction.error || new Error("Не удалось записать данные альбома."));
       transaction.onabort = () => reject(transaction.error || new Error("Сохранение отменено."));
-      callback(transaction);
+      try {
+        callback(transaction);
+        transaction.commit?.();
+      } catch (error) {
+        transaction.abort();
+        reject(error);
+      }
     });
   }
 
@@ -321,13 +374,32 @@ const Album = (() => {
 
   const mediaKeys = ["image", "thumbnail", "audio"];
   const cachedBytes = new WeakMap();
+  const packedMedia = new WeakMap();
+
+  function packedIfReady(card) {
+    const record = { ...card };
+    for (const key of mediaKeys) {
+      const blob = card[key];
+      if (!(blob instanceof Blob)) continue;
+      if (!packedMedia.has(blob)) return null;
+      record[key] = packedMedia.get(blob);
+    }
+    return record;
+  }
+
   async function packMedia(card) {
     const packed = { ...card };
     for (const key of mediaKeys) {
       const blob = card[key];
       if (!(blob instanceof Blob)) continue;
+      if (packedMedia.has(blob)) {
+        packed[key] = packedMedia.get(blob);
+        continue;
+      }
       if (!cachedBytes.has(blob)) cachedBytes.set(blob, blob.arrayBuffer());
       packed[key] = { bytes: await cachedBytes.get(blob), type: blob.type };
+      packedMedia.set(blob, packed[key]);
+      cachedBytes.delete(blob);
     }
     return packed;
   }
@@ -335,7 +407,10 @@ const Album = (() => {
   function unpackMedia(card) {
     for (const key of mediaKeys) {
       const media = card[key];
-      if (media?.bytes instanceof ArrayBuffer) card[key] = new Blob([media.bytes], { type: media.type });
+      if (media?.bytes instanceof ArrayBuffer) {
+        card[key] = new Blob([media.bytes], { type: media.type });
+        packedMedia.set(card[key], media);
+      }
     }
     return card;
   }
@@ -364,6 +439,36 @@ const Album = (() => {
     };
   }
 
+  // Use the same anchor for the main print and for any section of a collage.
+  function gestureCenter(points, canvas, bounds) {
+    const [a, b] = points.values();
+    return {
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      x: ((a.x + b.x) / 2 - bounds.left) * canvas.width / bounds.width,
+      y: ((a.y + b.y) / 2 - bounds.top) * canvas.height / bounds.height
+    };
+  }
+
+  function beginPinch(photo, points, canvas) {
+    const bounds = canvas.getBoundingClientRect();
+    const center = gestureCenter(points, canvas, bounds);
+    return { bounds, canvas, photo, distance: center.distance,
+      anchorX: (center.x - photo.x) / photo.width, anchorY: (center.y - photo.y) / photo.height };
+  }
+
+  function cropAfterPinch({ bounds, canvas, photo, distance, anchorX, anchorY }, points) {
+    const center = gestureCenter(points, canvas, bounds);
+    const zoom = clamp(Math.round(100 * photo.zoom * center.distance / distance) / 100, 1, 2.5);
+    const width = photo.width * zoom / photo.zoom;
+    const height = photo.height * zoom / photo.zoom;
+    const frame = photo.frame;
+    return {
+      zoom,
+      cropX: width - frame.width > 1 ? clamp(2 * (frame.x - center.x + anchorX * width) / (width - frame.width) - 1, -1, 1) : 0,
+      cropY: height - frame.height > 1 ? clamp(2 * (frame.y - center.y + anchorY * height) / (height - frame.height) - 1, -1, 1) : 0
+    };
+  }
+
   function drawPhoto(context, image, card, frame, background = "#fffdf8") {
     const draw = fitImage(card, image, frame);
     context.save();
@@ -377,7 +482,9 @@ const Album = (() => {
     const [width, height] = card.rotate % 2 ? [draw.height, draw.width] : [draw.width, draw.height];
     context.drawImage(image, -width / 2, -height / 2, width, height);
     context.restore();
-    return { frame, ...draw };
+    // Measured at the actual crop, independent of the printer's output resolution.
+    const sourceWidth = card.rotate % 2 ? image.naturalHeight : image.naturalWidth;
+    return { frame, ...draw, zoom: card.fit === "cover" ? card.zoom : 1, ppi: Math.round(DPI * sourceWidth / draw.width) };
   }
 
   function wrappedText(context, text, maxWidth) {
@@ -464,6 +571,7 @@ const Album = (() => {
     context.fillStyle = color;
     const width = box.width - qrWidth;
     let lines = [];
+    let clipped = false;
     const caption = card.caption.trim();
     if (caption) {
       do {
@@ -473,10 +581,11 @@ const Album = (() => {
         font -= 2;
       } while (font >= 22);
       if (lines.length > maxLines) {
+        clipped = true;
         lines = lines.slice(0, maxLines);
-        let last = lines[maxLines - 1];
-        while (last && context.measureText(last + "…").width > width) last = last.slice(0, -1);
-        lines[maxLines - 1] = last + "…";
+        const last = Array.from(lines[maxLines - 1]);
+        while (last.length && context.measureText(last.join("") + "…").width > width) last.pop();
+        lines[maxLines - 1] = last.join("") + "…";
       }
     }
     const lineHeight = font * 1.15;
@@ -487,6 +596,7 @@ const Album = (() => {
       context.fillText(dateText, box.x, box.y + lines.length * lineHeight + (lines.length ? 11 : 1), width);
     }
     if (cardLink) drawQR(context, cardLink, { x: box.x + box.width - qrSize, y: box.y - 12, size: qrSize });
+    return clipped;
   }
 
   function drawCollage(ctx, cards, images, config, size, background) {
@@ -514,7 +624,10 @@ const Album = (() => {
       const textPadding = Math.round(font * .42);
       const captionHeight = caption ? font * 1.15 * maxLines : 0;
       const dateHeight = dateText ? dateFontSize(font) * 1.2 + (caption ? 11 : 1) : 0;
-      const textHeight = caption || dateText ? Math.ceil(captionHeight + dateHeight + textPadding * 2) : 0;
+      const lettering = config?.lettering === true;
+      const textHeight = !caption && !dateText ? 0 : lettering
+        ? Math.round(Math.min(section.height * .32, (caption ? font * 1.81 : 0) + (dateText ? font * .91 : 0) + font * .54))
+        : Math.ceil(captionHeight + dateHeight + textPadding * 2);
       const imageHeight = section.height - textHeight;
       const frame = { ...section, height: imageHeight };
       const photo = card && images[index] ? drawPhoto(ctx, images[index], {
@@ -525,37 +638,44 @@ const Album = (() => {
         cropY: slot?.cropY ?? card.cropY
       }, frame, background) : null;
       if (photo) drawGiftQR(ctx, card, frame);
-      if (caption || dateText) {
-        drawCaption(ctx, { caption }, {
+      let clipped = false;
+      if (textHeight && lettering) {
+        clipped = drawInscription(ctx, { caption, captionStyle: card?.captionStyle || "hand" }, {
+          x: x + inset, y: y + imageHeight, width: section.width - 2 * inset, height: textHeight
+        }, background, { dateText, font });
+      } else if (caption || dateText) {
+        clipped = drawCaption(ctx, { caption }, {
           x: x + inset, y: y + imageHeight + textPadding, width: section.width - 2 * inset
         }, { font, qrSize: 0, maxLines, dateText, ...colors });
       }
-      return { ...section, photo };
+      return { ...section, photo, clipped };
     });
   }
 
   // Old sheets keep their layout until a type style is chosen explicitly.
   // All sizes are in print pixels. The browser only scales the finished canvas.
-  function drawInscription(ctx, card, area, background) {
+  function drawInscription(ctx, card, area, background, section = null) {
     const style = captionStyle(card.captionStyle);
     const link = cleanGiftLink(card.giftLink) || cleanLink(card.audioLink);
     const qrSize = link ? Math.min(232, area.height - 12) : 0;
     const room = area.width - (link ? qrSize + 32 : 0);
-    const date = card.showDate && formatDate(card.date);
-    const dateSpace = date ? 48 : 0;
-    const maxHeight = area.height - dateSpace - 19;
+    const date = section ? section.dateText : card.showDate && formatDate(card.date);
+    const dateSize = section ? Math.round(clamp(section.font * .64, 17, area.height * .3)) : 34;
+    const dateSpace = date ? Math.round(dateSize * 1.41) : 0;
+    const maxHeight = area.height - dateSpace - (section ? 8 : 19);
     const caption = card.caption.trim();
     const hand = style === "hand";
     const family = hand ? 'Caveat, cursive' : style === "classic" ? 'Literata, Georgia, serif' : 'Manrope, sans-serif';
     const ink = captionColors(background).color === "#ffffff" ? "#fff" :
       Object.values(PAPER_COLORS).includes(background) ? "#302a25" : "#000";
-    let size = hand ? 92 : 61;
+    let size = section ? Math.round(section.font * (hand ? 1.52 : 1.02)) : hand ? 92 : 61;
+    const minSize = section ? 22 : 28;
     let lines = [];
     let step = 0;
     let clipped = false;
     ctx.save();
     if (caption) {
-      for (; size >= 28; size -= 3) {
+      for (; size >= minSize; size -= 3) {
         ctx.font = (hand ? "530 " : "550 ") + size + "px " + family;
         step = Math.ceil(size * (hand ? 1.09 : 1.31));
         lines = wrappedText(ctx, caption, room - 15);
@@ -581,8 +701,8 @@ const Album = (() => {
     }
     if (date) {
       ctx.globalAlpha = .76;
-      ctx.font = "540 34px Manrope, sans-serif";
-      ctx.fillText(date, center, y + (lines.length ? 33 : 24), room);
+      ctx.font = "540 " + dateSize + "px Manrope, sans-serif";
+      ctx.fillText(date, center, y + (lines.length ? Math.round(dateSize * .97) : dateSpace / 2), room);
     }
     ctx.restore();
     if (link) drawQR(ctx, link, {
@@ -605,10 +725,12 @@ const Album = (() => {
     ctx.imageSmoothingQuality = "high";
 
     if (settings.layout === "custom") {
-      return { ...size, sections: drawCollage(ctx, cards, images, settings.collage, size, background) };
+      const sections = drawCollage(ctx, cards, images, settings.collage, size, background);
+      return { ...size, sections, placements: sections };
     }
     let primary;
     let clipped = false;
+    const placements = [];
     const styled = settings.layout === "caption" && captionStyle(cards[0].captionStyle) !== "legacy";
     const pad = toPixels(styled ? 4.6 : 5.7);
     const photoWidth = width - 2 * pad;
@@ -624,7 +746,9 @@ const Album = (() => {
         const top = pad + index * mid;
         const result = drawPhoto(ctx, images[index], card, { x: pad, y: top, width: photoWidth, height: photoHeight });
         if (index === 0) primary = result;
-        drawCaption(ctx, card, { x: pad, y: top + photoHeight + 21, width: photoWidth }, { font: 36, qrSize: 173, maxLines: 2, ...colors });
+        const cut = drawCaption(ctx, card, { x: pad, y: top + photoHeight + 21, width: photoWidth }, { font: 36, qrSize: 173, maxLines: 2, ...colors });
+        placements.push({ photo: result, clipped: cut });
+        clipped ||= cut;
       });
       if (cards.length === 2) {
         ctx.strokeStyle = "#a28b79";
@@ -647,10 +771,11 @@ const Album = (() => {
     } else {
       const photoHeight = Math.round(height * (landscape ? .715 : .79)) - pad;
       primary = drawPhoto(ctx, images[0], cards[0], { x: pad, y: pad, width: photoWidth, height: photoHeight });
-      drawCaption(ctx, cards[0], { x: pad, y: pad + photoHeight + 37, width: photoWidth },
+      clipped = drawCaption(ctx, cards[0], { x: pad, y: pad + photoHeight + 37, width: photoWidth },
         { font: 51, qrSize: 208, maxLines: landscape ? 2 : 3, ...colors });
     }
-    return { ...size, primary, clipped };
+    if (!placements.length) placements.push({ photo: primary, clipped });
+    return { ...size, primary, clipped, placements };
   }
 
   async function pdfFromPages(pages) {
@@ -787,6 +912,6 @@ const Album = (() => {
 
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
     collageTemplates, collageTemplate, normalizeCollage, paperChoice, paperColor, captionStyle,
-    getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, cropAfterDrag,
-    supportsBlobs, packMedia, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
+    getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, cropAfterDrag, beginPinch, cropAfterPinch,
+    supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
 })();

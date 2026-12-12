@@ -35,7 +35,7 @@
           <button type="button" aria-label="Воспроизвести послание" id="play">
             <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path id="play-shape" d="M6 4a1 1 0 0 1 1.51-.86l13 8a1 1 0 0 1 0 1.72l-13 8A1 1 0 0 1 6 20Z"/></svg>
           </button>
-          <span>Голосовое послание</span><output id="duration" for="seek">0:00</output>
+          <span>Голосовое послание</span><output id="duration" for="seek" aria-live="off">0:00</output>
           <input id="seek" type="range" step="0.05" min="0" max="1" value="0" aria-label="Позиция записи">
         </div>
         <p id="gift-first-memory" hidden></p>

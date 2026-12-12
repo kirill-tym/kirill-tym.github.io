@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="2.0.1">
+  <meta name="album-version" content="2.1.0">
   <meta name="theme-color" content="#fcfbf8">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -20,6 +20,7 @@
   <script defer src="drive-settings.js"></script>
   <script defer src="gift-share.js"></script>
   <script defer src="collage-editor.js"></script>
+  <script defer src="print-review.js"></script>
   <script defer src="updates.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -45,6 +46,7 @@
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 9h3V6m7 9h-3v3M6.5 5.5 10 9m4 6 3.5 3.5"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 2.4 8"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 8V5h3m10 0h3v3m0 8v3h-3M7 19H4v-3M8 9v3h3m-3 0a4.3 4.3 0 1 1 1 3"/></symbol>
     <symbol id="i-paper" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6h1m-1 3h2m-2 3h1m-1 3h2m-2 3h1"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10 3h4l.6 2.6 2 .9 2.3-1.2 2 3.5-1.9 1.8v2.8l1.9 1.8-2 3.5-2.3-1.2-2 .9L14 21h-4l-.6-2.6-2-.9-2.3 1.2-2-3.5 1.9-1.8v-2.8L3.1 8.8l2-3.5 2.3 1.2 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-album" viewBox="0 0 24 24"><rect x="3" y="7.5" width="18" height="13.5" rx="2.5"/><path d="M6 4.5h12M9 1.5h6M3 18l5-5 4 4 3-3 6 5M15 11h.01"/></symbol>
@@ -57,6 +59,7 @@
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18m-13 0 1-3h6l1 3m-11 0 1 13q0 2 2 2h8q2 0 2-2l1-13m-9 4v7m4-7v7"/></symbol>
     <symbol id="i-heart" viewBox="0 0 32 30"><path stroke-width="2.8" d="M15 26C12 21 1 14 3.3 7.7 5.4 2 11.8 5.3 15 11 17.7 5 25.5-.1 28 5.2c3.7 6.7-9.6 18.6-13 21.4"/></symbol>
     <symbol id="i-saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="m8 12 3 3 5.5-6"/></symbol>
+    <symbol id="i-attention" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 3.5v.2"/></symbol>
   </svg>
   <header class="topbar">
     <div class="top-inner">
@@ -83,7 +86,13 @@
                 <option value="auto">Авто</option><option value="portrait">Вертикально</option><option value="landscape">Горизонтально</option>
               </select>
             </label>
-            <button type="button" class="icon-button" id="expand" title="Посмотреть крупнее" aria-label="Посмотреть крупнее" disabled><svg><use href="#i-full"/></svg></button>
+            <div class="sheet-actions">
+              <div id="photo-history" hidden>
+                <button type="button" id="photo-undo" class="icon-button" aria-label="Отменить изменение снимка" title="Отменить" disabled><svg><use href="#i-undo"/></svg></button>
+                <button type="button" id="photo-redo" class="icon-button redo" aria-label="Повторить изменение снимка" title="Повторить" disabled><svg><use href="#i-undo"/></svg></button>
+              </div>
+              <button type="button" class="icon-button" id="expand" title="Посмотреть крупнее" aria-label="Посмотреть крупнее" disabled><svg><use href="#i-full"/></svg></button>
+            </div>
           </div>
           <div class="print-area">
             <button type="button" class="step prev" id="prev" aria-label="Предыдущее фото" hidden><svg><use href="#i-back"/></svg></button>
@@ -109,7 +118,7 @@
               <span class="divider"></span>
               <button class="icon-button" id="rotate-photo" type="button" title="Повернуть фото" aria-label="Повернуть фото"><svg><use href="#i-rotate"/></svg></button>
               <button class="icon-button" id="fit" type="button" aria-pressed="false" aria-label="Вписать целиком" title="Вписать целиком"><svg><use href="#i-fit"/></svg></button>
-              <button class="icon-button" id="reset-crop" type="button" aria-label="Сбросить кадрирование" title="Сбросить кадрирование" hidden><svg><use href="#i-undo"/></svg></button>
+              <button class="icon-button" id="reset-crop" type="button" aria-label="Сбросить кадрирование" title="Сбросить кадрирование" hidden><svg><use href="#i-reset"/></svg></button>
             </div>
             <button class="button secondary edit-collage" type="button" id="edit-collage" hidden><svg><use href="#i-layout"/></svg>Изменить коллаж</button>
           </div>
@@ -209,6 +218,7 @@
       <button id="tab-pending" type="button" aria-pressed="true">К печати <span id="pending-count">0</span></button>
       <button id="tab-printed" type="button" aria-pressed="false">Напечатано <span id="printed-count">0</span></button>
     </div>
+    <input type="search" id="album-query" aria-label="Поиск в альбоме по подписи, имени файла или дате" placeholder="Подпись, имя файла или дата" autocomplete="off" hidden>
     <div class="album-photos" id="album-photos"></div>
     <div class="gallery-bottom">
       <p id="gallery-note"></p>
@@ -228,6 +238,7 @@
   </dialog>
   <dialog class="dialog narrow" id="save-dialog" aria-labelledby="save-title">
     <div class="dialog-head"><h2 id="save-title">Сохранить</h2><button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-notes" id="save-warnings" hidden></div>
     <div class="menu-actions">
       <button type="button" class="menu-item" id="export-jpg"><svg><use href="#i-photo"/></svg><span>Сохранить JPG<small id="jpeg-size">Изображение · 300 dpi</small></span><svg><use href="#i-download"/></svg></button>
       <button type="button" class="menu-item" id="export-pdf"><svg><use href="#i-paper"/></svg><span>Сохранить PDF<small id="pdf-size">Лист для печати</small></span><svg><use href="#i-download"/></svg></button>
@@ -235,7 +246,11 @@
   </dialog>
   <dialog id="collage-dialog" class="dialog collage-dialog" aria-labelledby="collage-title">
     <div class="dialog-head collage-head">
-      <div><h2 id="collage-title">Коллаж</h2></div>
+      <h2 id="collage-title">Коллаж</h2>
+      <div class="history-actions">
+        <button type="button" class="icon-button" id="collage-undo" disabled title="Отменить" aria-label="Отменить последнее изменение"><svg><use href="#i-undo"/></svg></button>
+        <button type="button" class="icon-button redo" id="collage-redo" disabled title="Повторить" aria-label="Повторить изменение"><svg><use href="#i-undo"/></svg></button>
+      </div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть редактор коллажа"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="collage-workbench">
@@ -291,12 +306,17 @@
       <section class="collage-inspector" id="collage-inspector" aria-labelledby="collage-slot-title">
         <h3 id="collage-slot-title">Секция 1</h3>
         <div class="collage-slots" id="collage-slots" role="group" aria-label="Выбор секции"></div>
-        <label class="field-label" for="collage-photo">Фото</label>
-        <div class="collage-photo-row">
-          <select id="collage-photo"></select>
-          <button class="icon-button" id="collage-load-photo" type="button" aria-label="Добавить фото в секцию" title="Добавить фото в секцию"><svg><use href="#i-plus"/></svg></button>
-          <input type="file" id="collage-photo-file" accept="image/*,.heic,.heif" hidden>
+        <div class="collage-photo-head">
+          <span id="collage-photo-label" class="field-label">Фото</span>
+          <button type="button" id="collage-empty" class="text-button">Убрать из секции</button>
         </div>
+        <div class="collage-photo-row">
+          <button class="icon-button" id="collage-load-photo" type="button" aria-label="Добавить одно или несколько фото" title="Добавить фото"><svg><use href="#i-plus"/></svg></button>
+          <div class="collage-photos" id="collage-photo" role="group" aria-labelledby="collage-photo-label"></div>
+          <input type="file" id="collage-photo-file" accept="image/*,.heic,.heif" multiple hidden>
+        </div>
+        <p id="collage-status" class="form-note" role="status"></p>
+        <div id="collage-photo-options">
         <label class="field-label" for="collage-fit">Кадрирование</label>
         <select id="collage-fit"><option value="cover">Заполнить секцию</option><option value="contain">Вписать фото целиком</option></select>
         <div class="collage-zoom" id="collage-zoom-control" hidden>
@@ -304,27 +324,27 @@
           <input id="collage-zoom" type="range" min="1" max="2.5" step=".01" value="1">
         </div>
         <div class="collage-copy">
-          <label class="collage-caption-switch"><input type="checkbox" id="collage-caption-enabled"> Показывать подпись</label>
+          <label class="collage-caption-switch">Подпись<input type="checkbox" class="switch" id="collage-caption-enabled" aria-controls="collage-caption"></label>
           <label class="field-label visually-hidden" for="collage-caption">Текст подписи</label>
-          <textarea id="collage-caption" rows="3" maxlength="120" placeholder="Подпись к этому кадру"></textarea>
+          <textarea id="collage-caption" rows="2" maxlength="120" placeholder="Подпись к этому кадру"></textarea>
           <div class="collage-copy-actions" role="group" aria-label="Подписи во всём коллаже">
             <button class="text-button" id="collage-all-captions" type="button">Включить все</button>
             <button class="text-button" id="collage-no-captions" type="button">Скрыть все</button>
           </div>
         </div>
         <div class="collage-timestamp">
-          <label class="collage-caption-switch"><input type="checkbox" id="collage-date-enabled"> Показывать дату и время</label>
-          <div class="collage-timestamp-fields">
+          <label class="collage-caption-switch">Дата и время<input type="checkbox" class="switch" id="collage-date-enabled" aria-controls="collage-timestamp-fields"></label>
+          <div class="collage-timestamp-fields" id="collage-timestamp-fields">
             <div><label class="field-label" for="collage-date">Дата</label><input type="date" id="collage-date"></div>
             <div><label class="field-label" for="collage-time">Время</label><input type="time" id="collage-time"></div>
           </div>
         </div>
-        <p id="collage-status" class="form-note" role="status"></p>
+        </div>
       </section>
     </div>
     <div class="dialog-actions collage-footer">
       <span class="collage-sheet-summary" id="collage-sheet-summary" aria-live="polite"></span>
-      <button class="button secondary" type="button" data-close>Отмена</button>
+      <button class="button secondary" type="button" data-close>Закрыть</button>
       <button class="button primary" type="button" id="collage-apply">Применить коллаж</button>
     </div>
   </dialog>
@@ -385,15 +405,17 @@
         <canvas id="gift-qr" width="320" height="320" role="img" aria-label="QR-код послания"></canvas>
         <div>
           <a class="button secondary compact" id="gift-open" target="_blank" rel="noopener noreferrer">Открыть карточку</a>
+          <button class="text-button" type="button" id="gift-send"><svg><use href="#i-share"/></svg><span>Скопировать ссылку</span></button>
           <button class="text-button danger" type="button" id="gift-revoke">Отключить ссылку</button>
         </div>
+        <input type="text" id="gift-copy" readonly hidden aria-label="Ссылка на карточку" autocomplete="off" spellcheck="false">
       </div>
       <div id="revoke-confirm" hidden>
         <p class="form-note">Все отпечатки с этим QR-кодом перестанут открывать карточку.</p>
         <button class="button compact secondary danger" type="button" id="revoke-now">Отключить</button>
         <button class="text-button" type="button" id="cancel-revoke">Отмена</button>
       </div>
-      <p class="form-note">Весь снимок без обрезки, текст и звук сохранятся на Google Диске в зашифрованном виде. Любой, у кого есть QR-код или ссылка, сможет открыть их без входа. <a href="privacy.html" target="_blank" rel="noopener">Подробнее</a></p>
+      <p class="form-note"><span id="gift-contents"></span> Любой, у кого есть QR-код или ссылка, сможет открыть карточку без входа. <a href="privacy.html" target="_blank" rel="noopener">Подробнее</a></p>
       <p class="form-note" id="gift-status" role="status"></p>
       <button class="button primary" type="button" id="share-gift">Добавить QR на фото</button>
     </div>
@@ -474,12 +496,30 @@
       <li>Выбери Xiaomi, проверь размер бумаги 4 × 6″ и границы фото в предпросмотре. После печати отметь снимок через «•••».</li>
     </ol>
   </dialog>
-  <dialog id="print-dialog" class="dialog narrow" aria-labelledby="print-title">
+  <dialog id="progress-dialog" class="dialog narrow" aria-labelledby="progress-title">
+    <div class="dialog-head"><h2 id="progress-title">Готовим фото</h2></div>
+    <progress id="progress-meter" aria-labelledby="progress-title"></progress>
+    <div class="progress-footer">
+      <span id="progress-label" role="status"></span>
+      <button class="text-button" type="button" id="cancel-progress">Отменить</button>
+    </div>
+  </dialog>
+  <dialog id="print-dialog" class="dialog proof-dialog" aria-labelledby="print-title">
     <div class="dialog-head">
-      <div><h2 id="print-title">Печать</h2><p id="print-description"></p></div>
+      <div><h2 id="print-title">Перед печатью</h2><p id="print-description"></p></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
     </div>
-    <div class="dialog-actions">
+    <div class="proof-view" id="proof-view">
+      <button class="icon-button" id="proof-prev" type="button" aria-label="Предыдущий лист"><svg><use href="#i-back"/></svg></button>
+      <button type="button" id="proof-zoom" aria-label="Рассмотреть лист крупнее"><img id="proof-image" alt=""></button>
+      <button class="icon-button" id="proof-next" type="button" aria-label="Следующий лист"><svg><use href="#i-arrow"/></svg></button>
+    </div>
+    <div class="proof-meta">
+      <span id="proof-page" aria-live="polite"></span>
+      <button type="button" id="proof-attention" class="text-button" hidden></button>
+    </div>
+    <div class="sheet-notes" id="proof-warnings" role="status" hidden></div>
+    <div class="dialog-actions proof-actions">
       <button type="button" id="system-print" class="button primary" hidden><svg><use href="#i-print"/></svg>Открыть меню печати</button>
       <button type="button" id="share-print" class="button primary" hidden><svg><use href="#i-share"/></svg>Поделиться для печати</button>
       <button type="button" id="save-print" class="button secondary" hidden><svg><use href="#i-download"/></svg><span>Сохранить файл</span></button>
@@ -488,7 +528,14 @@
   </dialog>
   <dialog id="large-dialog" class="large-dialog" aria-label="Предпросмотр листа">
     <button type="button" class="icon-button" data-close aria-label="Закрыть предпросмотр"><svg><use href="#i-close"/></svg></button>
-    <canvas id="large-preview" role="img" aria-label="Отпечаток"></canvas>
+    <div class="detail-stage" id="detail-stage">
+      <canvas id="large-preview" role="img" aria-label="Предпросмотр отпечатка. Двойное нажатие меняет масштаб."></canvas>
+    </div>
+    <div class="detail-tools" role="group" aria-label="Масштаб просмотра">
+      <button type="button" class="icon-button" id="detail-out" aria-label="Уменьшить"><svg><use href="#i-minus"/></svg></button>
+      <button type="button" id="detail-reset" aria-label="Показать лист целиком" title="Показать лист целиком">100%</button>
+      <button type="button" class="icon-button" id="detail-in" aria-label="Увеличить"><svg><use href="#i-plus"/></svg></button>
+    </div>
   </dialog>
   <input type="file" id="photo-input" accept="image/*,.heic,.heif" multiple hidden>
   <input type="file" id="audio-input" accept="audio/*,.m4a,.mp3,.webm,.ogg,.wav" hidden>

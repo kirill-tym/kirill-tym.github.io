@@ -1214,13 +1214,14 @@ dragMode.onchange = () => {
 byId("reset-settings").onclick = () => {
   state.settings.collageDragAny = DEFAULT_COLLAGE_DRAG_ANY;
   dragMode.checked = DEFAULT_COLLAGE_DRAG_ANY;
-  settingsStatus.textContent = "Настройки сброшены.";
+  settingsStatus.textContent = "Перетаскивание в любой секции включено.";
   saveSettings();
 };
 byId("open-files").onclick = () => {
   dragMode.checked = state.settings.collageDragAny;
   settingsStatus.textContent = "";
   byId("files-dialog").showModal();
+  byId("files-dialog").scrollTop = 0;
 };
 byId("more-photo").onclick = byId("mobile-more").onclick = () => {
   const custom = state.settings.layout === "custom";

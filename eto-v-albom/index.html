@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="2.1.1">
-  <meta name="theme-color" content="#fcfbf8">
+  <meta name="album-version" content="2.2.0">
+  <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
   <title>Это в альбом — фотодневник</title>
@@ -15,6 +15,8 @@
   <link rel="preload" href="fonts/caveat-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="styles.css">
+  <link id="decor-styles" rel="stylesheet" href="stationery.css" media="screen">
+  <script src="decor.js"></script>
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
   <script defer src="drive-settings.js"></script>
@@ -26,6 +28,74 @@
 </head>
 <body class="editor-page">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="a-scene" viewBox="0 0 36 40">
+      <path d="M0 0h36v40H0z" fill="#b0d9e7"/>
+      <circle cx="25" cy="10.7" r="5.4" fill="#ed6743"/>
+      <path d="M0 24 10 13l12 13 6-4 8 7v11H0Z" fill="#6196bc"/>
+      <path d="m5 18 5-5 5.8 6.3-4.1-1.9-2 2.3-1.3-2.5Z" fill="#fff9e9"/>
+      <path d="M0 31c10 0 19-12 36-12v21H0Z" fill="#387F79"/>
+      <path d="M0 25c15 1 19 10 36 10v5H0Z" fill="#264c66"/>
+    </symbol>
+    <symbol id="a-full" viewBox="0 0 54 54">
+      <g transform="rotate(-5 27 27)">
+        <use href="#a-scene" x="9" y="4" width="36" height="46" preserveAspectRatio="none"/>
+        <rect x="9" y="6.5" width="36" height="41" rx="2" fill="none" stroke="#213f51" stroke-width="2"/>
+      </g>
+    </symbol>
+    <symbol id="a-caption" viewBox="0 0 54 54">
+      <g transform="rotate(5 27 27)">
+        <rect x="8" y="4" width="38" height="46" rx="1.8" fill="#fffdf5" stroke="#203f54" stroke-width="2"/>
+        <use href="#a-scene" x="12.7" y="8" width="28.6" height="31"/>
+        <path d="M18 44c3-4 5-4 4-1 4-4 2 2 8-1-2 4 3 0 5 0" stroke="#314d60" stroke-width="1.6"/>
+      </g>
+    </symbol>
+    <symbol id="a-collage" viewBox="0 0 54 54">
+      <g transform="rotate(-4 27 27)">
+        <rect x="8" y="4" width="38" height="46" rx="2" fill="#fffdf6" stroke="#203f54" stroke-width="2"/>
+        <path fill="#acd9eb" d="M11 7h32v18H11z"/>
+        <circle cx="33" cy="13" r="4.3" fill="#f66d45"/>
+        <path fill="#598aac" d="m11 22 9-10 10 11 6-5 7 5v2H11Z"/>
+        <path d="M11 28h14v19H11z" fill="#f2c57c"/>
+        <path d="M11 38c7 1 9-6 14-6v15H11Z" fill="#e6744e"/>
+        <path d="M28 28h15v19H28Z" fill="#a8cacc"/>
+        <path d="m35 29 6 14h-4v4h-4v-4h-4Z" fill="#2c655b"/>
+      </g>
+    </symbol>
+    <symbol id="a-layout" viewBox="0 0 40 40">
+      <g transform="rotate(-7 20 20)" stroke="#253e4e" stroke-width="2.2">
+        <rect x="5" y="4" width="30" height="32" rx="3.3" fill="#fefbf0"/>
+        <path d="M5 19h30m-16 0v17"/>
+        <path d="M8 7h24v9H8z" fill="#8cbbda" stroke="none"/>
+        <path d="M8 22h8v11H8z" fill="#f5b858" stroke="none"/>
+        <path d="M22 22h10v11H22z" fill="#f27956" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="a-pencil" viewBox="0 0 40 40">
+      <path d="M4 34c5-2 8 4 13-1 3-3 1 4 7-1s2 4 10 0" stroke="#29557a" stroke-width="2.4"/>
+      <g transform="rotate(39 20 17)" stroke="#233d4e" stroke-width="2.1">
+        <path d="M15 6h10v18l-5 8-5-8Z" fill="#ffe8bf"/>
+        <path d="M15 5h10v18H15Z" fill="#ffbc55"/>
+        <path d="M15 8V3a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5Z" fill="#f47853"/>
+        <path d="M20 11v9" stroke="#ffedb6"/>
+        <path d="M18 28h4l-2 4z" fill="#243b4b"/>
+      </g>
+    </symbol>
+    <symbol id="a-swatches" viewBox="0 0 40 40">
+      <g stroke="#233d4e" stroke-width="2.2">
+        <rect x="6" y="4" width="11" height="31" rx="2.2" fill="#88bfd6" transform="rotate(82 11.5 29)"/>
+        <rect x="6" y="4" width="11" height="31" rx="2.2" fill="#ffca66" transform="rotate(40 11.5 29)"/>
+        <rect x="6" y="4" width="11" height="31" rx="2.2" fill="#ff805c" transform="rotate(-7 11.5 29)"/>
+        <path d="M6 23h11v7a5.5 5.5 0 0 1-11 0Z" transform="rotate(-7 11.5 29)" fill="#fff9ed"/>
+      </g><circle cx="11.5" cy="29" r="1.65" fill="#233d4e"/>
+    </symbol>
+    <symbol id="a-mail" viewBox="0 0 50 46">
+      <g transform="rotate(-9 25 23)" stroke="#27435b" stroke-width="2.25">
+        <rect x="4" y="9" width="42" height="30" rx="2.8" fill="#fffdf5"/>
+        <path d="m5 37 16-15h8l16 15" fill="#f1e9d7" stroke-width="1.6"/>
+        <path d="m5 11 18 14a3 3 0 0 0 4 0l18-14" fill="#fffdf7"/>
+        <path d="M25 32c-2.2-2.7-8-6.1-8-10 0-4.3 5-6.3 8-1.5C28 16 33 18 33 22c0 4-5 7.4-8 10Z" fill="#ec613f" stroke="#c44125" stroke-width="1.3"/>
+      </g>
+    </symbol>
     <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6m-5-9h.01"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-3a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v3a2 2 0 0 1-2 2h-3"/><path d="M7 14h10v7H7zm11-2h.01"/></symbol>
@@ -80,6 +150,12 @@
     <div class="workspace">
       <section class="studio" aria-label="Предпросмотр">
         <div class="mat" id="mat">
+          <div class="keepsakes" aria-hidden="true">
+            <div class="flight"></div>
+            <div class="postage"></div>
+            <div class="herbarium"></div>
+            <div class="pencil-note"><span>на память</span><svg viewBox="0 0 52 48"><path d="M22 41C17 34 3 23 5 13S17 3 23 21C31 3 48 0 47 13 46 24 26 39 19 44M14 32l6 8"/></svg></div>
+          </div>
           <div class="stage-actions">
             <label class="sheet-size"><svg><use href="#i-paper"/></svg><span id="paper-label">100 × 148 мм</span><svg class="dropdown"><use href="#i-down"/></svg>
               <select id="orientation" aria-label="Ориентация листа" title="Ориентация листа">
@@ -138,10 +214,10 @@
         </div>
         <fieldset id="editor" disabled>
           <div class="mobile-tools" aria-label="Инструменты" role="group">
-            <button type="button" data-tool="layout" aria-controls="layout-control" aria-expanded="false"><svg><use href="#i-layout"/></svg>Макет</button>
-            <button type="button" data-tool="caption" aria-controls="caption-block" aria-expanded="false"><svg><use href="#i-type"/></svg>Подпись</button>
-            <button type="button" data-tool="color" aria-controls="palette" aria-expanded="false"><svg><use href="#i-palette"/></svg>Бумага</button>
-            <button type="button" id="mobile-memory"><svg><use href="#i-qr"/></svg>QR-код</button>
+            <button type="button" data-tool="layout" aria-controls="layout-control" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-layout"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-layout"/></svg>Макет</button>
+            <button type="button" data-tool="caption" aria-controls="caption-block" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-pencil"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-type"/></svg>Подпись</button>
+            <button type="button" data-tool="color" aria-controls="palette" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-swatches"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-palette"/></svg>Бумага</button>
+            <button type="button" id="mobile-memory"><svg aria-hidden="true" class="miniature"><use href="#a-mail"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-qr"/></svg>QR-код</button>
           </div>
           <div class="tool-panels">
             <div class="mobile-panel-head"><h3 id="tool-title">Макет</h3><button type="button" id="tool-close" class="text-button">Готово</button></div>
@@ -149,15 +225,15 @@
               <div class="field-header"><span class="field-label" id="layout-label">Макет</span></div>
               <div class="layout-options" id="layout-options" role="group" aria-labelledby="layout-label">
                 <button class="layout-option" type="button" data-layout="full" aria-pressed="false">
-                  <svg viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 26l7-8a2 2 0 0 1 3 0l6 7 3-3a2 2 0 0 1 3 0l4 5"/><circle cx="25" cy="12" r="3"/></svg>
+                  <svg aria-hidden="true" class="miniature"><use href="#a-full"/></svg><svg aria-hidden="true" class="plain-icon" viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 26l7-8a2 2 0 0 1 3 0l6 7 3-3a2 2 0 0 1 3 0l4 5"/><circle cx="25" cy="12" r="3"/></svg>
                   На весь лист
                 </button>
                 <button class="layout-option" type="button" data-layout="caption" aria-pressed="true">
-                  <svg viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><rect x="11" y="7" width="18" height="19" rx="1.5"/><circle cx="23.5" cy="12.5" r="1.45" fill="currentColor" stroke="none"/><path d="M11 21l5-5 5 5 3.5-3.5L29 22M15 31.5h10"/></svg>
+                  <svg aria-hidden="true" class="miniature"><use href="#a-caption"/></svg><svg aria-hidden="true" class="plain-icon" viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><rect x="11" y="7" width="18" height="19" rx="1.5"/><circle cx="23.5" cy="12.5" r="1.45" fill="currentColor" stroke="none"/><path d="M11 21l5-5 5 5 3.5-3.5L29 22M15 31.5h10"/></svg>
                   С подписью
                 </button>
                 <button class="layout-option" type="button" data-layout="custom" aria-pressed="false" aria-haspopup="dialog">
-                  <svg viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 23h26M20 23v14M7 19l7.5-8 6.5 7 5-5 7 7"/><circle cx="22.5" cy="9.5" r="1.3" fill="currentColor" stroke="none"/></svg>
+                  <svg aria-hidden="true" class="miniature"><use href="#a-collage"/></svg><svg aria-hidden="true" class="plain-icon" viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 23h26M20 23v14M7 19l7.5-8 6.5 7 5-5 7 7"/><circle cx="22.5" cy="9.5" r="1.3" fill="currentColor" stroke="none"/></svg>
                   Коллаж
                 </button>
               </div>
@@ -191,7 +267,7 @@
               <label class="custom-color" title="Свой цвет бумаги"><input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет бумаги"><svg><use href="#i-plus"/></svg></label>
             </div>
             <button type="button" class="memory-button" id="open-memory" aria-haspopup="dialog">
-              <span class="memory-icon"><svg><use href="#i-qr"/></svg></span>
+              <span class="memory-icon"><svg aria-hidden="true" class="miniature"><use href="#a-mail"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-qr"/></svg></span>
               <span><strong>Послание по QR-коду</strong><small id="memory-status">Добавить голос или текст</small></span>
               <svg class="chevron"><use href="#i-arrow"/></svg>
             </button>
@@ -461,6 +537,14 @@
       <h2 id="files-title">Настройки</h2>
       <button type="button" class="icon-button" data-close aria-label="Закрыть настройки"><svg><use href="#i-close"/></svg></button>
     </div>
+    <label class="decor-setting" for="show-decor">
+      <span>
+        <strong id="decor-title">Декор альбома</strong>
+        <small id="decor-hint">Цветы, марки и ленты видны только на экране. На отпечатках, в JPG и PDF их не будет.</small>
+      </span>
+      <input class="switch" id="show-decor" type="checkbox" role="switch" aria-labelledby="decor-title" aria-describedby="decor-hint" checked>
+    </label>
+    <p id="decor-status" class="form-note" role="status"></p>
     <div class="storage"><svg><use href="#i-lock"/></svg><p id="local-status">Альбом хранится в этом браузере. Перед очисткой данных или сменой телефона сохрани копию.</p></div>
     <div class="menu-actions">
       <button class="menu-item" type="button" id="export-backup"><svg><use href="#i-download"/></svg>Сохранить копию альбома</button>
@@ -468,7 +552,7 @@
       <button class="menu-item" id="open-settings" type="button" aria-expanded="false" aria-controls="drag-panel"><svg><use href="#i-layout"/></svg>Перетаскивание в коллаже<svg class="dropdown"><use href="#i-down"/></svg></button>
       <div id="drag-panel" hidden>
         <label class="checkbox"><span>Можно двигать фото в любой секции</span><input class="switch" id="collage-drag-any" type="checkbox" role="switch" checked></label>
-        <button type="button" class="text-button" id="reset-settings">Сбросить настройки</button>
+        <button type="button" class="text-button" id="reset-settings">Сбросить настройку перетаскивания</button>
         <p class="form-note" id="settings-status" role="status"></p>
       </div>
       <button type="button" class="menu-item" id="help-settings"><svg><use href="#i-info"/></svg>Как печатать на Xiaomi 1S</button>

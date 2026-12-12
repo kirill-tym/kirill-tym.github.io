@@ -3,6 +3,12 @@
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100dvh; background: linear-gradient(125deg,#e9ddce,#faf5ed 40%,#f1e7d8); }
 body { position: relative; }
+html[data-decor="off"] body { background: #fcfbf8; }
+html[data-decor="off"] body::before, html[data-decor="off"] .photograph::before,
+html[data-decor="off"] .gift-content > svg { display: none; }
+html[data-decor="off"] .photograph { transform: none; }
+html[data-decor="off"] article.simple .gift-content { margin: 0; }
+html[data-decor="off"] .postmark { display: none; }
 body::before { content: ""; position: absolute; pointer-events: none; inset: 0; background-image: url("grain.svg"); opacity: .26; mix-blend-mode: multiply; }
 main { width: min(100% - 40px, 500px); margin: auto; padding: max(21px,env(safe-area-inset-top)) 0 max(38px,env(safe-area-inset-bottom)); position: relative; }
 header { display: flex; gap: 9px; align-items: center; justify-content: center; margin-bottom: 34px; font: 680 21px/1.1 var(--serif); letter-spacing: -.045em; }

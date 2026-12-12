@@ -1,0 +1,90 @@
+/* A photograph and a letter. Decorations belong to the page itself. */
+:root { color: #203344; --accent: #c44428; }
+body {
+  background-color: #e3eef2;
+  background-image: linear-gradient(123deg,#faecd899,transparent 28%,#fffef763 64%,#adc9d61c),
+     linear-gradient(90deg,#60839b1c 1px,transparent 1px),linear-gradient(#60839b1c 1px,transparent 1px);
+  background-size: auto, 22px 22px, 22px 22px;
+}
+body::before { opacity: .22; }
+header { position: relative; width: fit-content; margin-inline: auto; }
+header::after {
+  content:""; width: 43%; height: 5px; position: absolute; bottom: -1px; right: 0;
+  background: url("keepsakes/underline.svg") center/100% 100% no-repeat;
+}
+header img { filter: drop-shadow(0 1px 1px #6b352528); }
+.photograph { box-shadow: 0 1px 2px #1f3e582e,1px 3px 7px #27415417,3px 15px 26px -7px #1d415038; }
+.photograph::before {
+  width: min(36%,144px); height: clamp(21px,6vw,32px); transform: translate(-50%,-61%) rotate(-4deg);
+  background: linear-gradient(#fffaf121,#fff8eb0d),repeating-linear-gradient(90deg,#c8463166 0 8px,transparent 8px 16px),
+      repeating-linear-gradient(0deg,#c8463166 0 8px,transparent 8px 16px),#fff6dcce;
+  clip-path: polygon(0 1%,100% 0,99.3% 12%,100% 26%,99% 39%,99.7% 52%,99% 72%,100% 83%,99% 99%,0 100%,1% 86%,0 75%,1% 66%,0 52%,1% 41%,0 32%,1.1% 15%);
+}
+#gift-date { color: #616b74; }
+.gift-content { position: relative; }
+article:not(.simple) .gift-content {
+  --airmail: repeating-linear-gradient(-45deg,#e4674e 0 9px,#fffbef 9px 15px,#5682a6 15px 24px,#fffaf0 24px 30px);
+  border-radius: 5px; border-top: 6px solid transparent;
+  background: linear-gradient(#fffdf6,#fffbf2) padding-box, var(--airmail) border-box;
+  padding: 23px clamp(17px,4.6vw,32px) clamp(26px,5vw,40px);
+  box-shadow: 0 1px 3px #22406114, 1px 6px 20px #34425219;
+  gap: 17px;
+}
+article:not(.simple) .gift-content > svg { justify-self: start; margin: 2px 0 10px; }
+.gift-content > svg { stroke: #d34a2c; }
+.gift-content p { color: #283e50; font-weight: 455; }
+#gift-first-memory:not([hidden]) + #gift-memory { border-top-style: dashed; }
+.postmark {
+  background: url('keepsakes/letter.webp') center/contain no-repeat; width: 42px; aspect-ratio: 326/407;
+  position: absolute; top: 10px; right: 18px; transform: rotate(9deg); pointer-events: none;
+  filter: drop-shadow(0 1px 1px #2843545c);
+}
+.postmark::after {
+  content:""; position:absolute; width: 158%; aspect-ratio:244/147; top: 33%; right: 49%;
+  transform: rotate(-21deg); background: url('keepsakes/ink.svg') center/contain no-repeat; opacity:.73;
+}
+.simple .postmark { display: none; }
+.simple .gift-content { margin-top: 28px; }
+@media (max-width: 525px) and (orientation: portrait) {
+  main { padding-block: max(17px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-bottom)); }
+  header { margin-bottom: 30px; }
+  article:not(.simple) .photograph { width: clamp(min(300px,100%),39.5dvh,100%); margin-inline: auto; }
+  article:not(.simple) .gift-content { margin-top: 21px; padding-block: 20px 19px; gap: 15px; }
+  article:not(.simple) .gift-content > svg { margin-bottom: 8px; }
+  article:not(.simple) h1 { margin-top: 4.3%; }
+  .gift-content p { line-height: 1.6; }
+  .postmark { width: 39px; }
+}
+#voice { background: #e9f1f4; color: #203344; padding: 12px; border-radius: 15px; box-shadow: none; }
+#duration { color: #455463; }
+#seek { background-image: linear-gradient(to right,var(--accent) var(--played,0%),#cad8df var(--played,0%)); }
+#play { background-color: #c9482a; }
+#play:focus-visible, #seek:focus-visible { outline: 2px solid #19537c; outline-offset: 3px; }
+@media (max-width: 395px) {
+  main { width: calc(100% - 30px); }
+  #voice { grid-template-columns: auto minmax(0,1fr) auto; column-gap: 8px; padding-inline: 10px; }
+  #play { width: 40px; height: 40px; }
+}
+@media (min-width: 890px) {
+  body { display: grid; align-items: center; }
+  main { padding-block: clamp(26px,4dvh,68px) clamp(44px,8dvh,132px); }
+  header { font-size: 25px; margin-bottom: clamp(42px,6dvh,86px); }
+  article { gap: 6%; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .photograph { transform: rotate(-1.7deg); }
+  article:not(.simple) .gift-content { padding-top: 32px; }
+  article:not(.simple) .gift-content > svg { margin-bottom: 22px; }
+  .postmark { width: 53px; right: 24px; top: 15px; }
+  .photograph::after {
+    content:""; position:absolute; width: 28%; max-width: 143px; aspect-ratio: 2/3; bottom: -6%; left: -18%;
+    background: url("keepsakes/chamomile.webp") center/contain no-repeat; pointer-events: none;
+    filter: drop-shadow(1px 2px 1px #5545234f) drop-shadow(2px 4px 3px #28415630);
+    transform: rotate(-11deg); z-index: -1;
+  }
+}
+@media (min-width: 890px) and (max-width: 1250px) {
+  article:not(.simple) .photograph::after { left:-10%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #gift-card:not([hidden]) { animation: open-letter .38s ease-out; }
+  @keyframes open-letter { from { opacity:.3; translate:0 8px; } }
+}

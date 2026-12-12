@@ -132,6 +132,12 @@ svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width:
 .tape::after { content: ""; position: absolute; opacity: .65; }
 .paper.landscape .tape { width: 24%; height: 8%; }
 .mat:has(#preview:active) .tape, .mat[data-layout="full"] .tape, .mat[data-layout="custom"] .tape { display: none; }
+.keepsakes, .miniature { display: none; }
+html[data-decor="off"] :is(.tape, .brand-heart) { display: none; }
+html[data-decor="off"] .mat { background: #efede7; }
+html[data-decor="off"] .mat::before, html[data-decor="off"] body:not(.is-dragging) .mat::after,
+html[data-decor="off"] .collage-mat::before { display: none; }
+html[data-decor="off"] :is(.collage-mat, .proof-view) { background: #efede7; }
 .studio-footer { position: absolute; left: 0; right: 0; bottom: 23px; display: flex; justify-content: center; }
 .crop-tools { display: flex; align-items: center; background: var(--card); border-radius: 40px; padding: 3px 9px; box-shadow: 0 2px 5px #5137250d, 0 6px 16px #5f42200a; }
 .crop-tools .icon-button { width: 40px; height: 40px; }
@@ -309,6 +315,15 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
 .menu-item svg:not(:first-child):last-child { margin-left: auto; color: var(--muted); }
 .storage, .install-strip, #drag-panel, #delete-confirm, #revoke-confirm { border-radius: 13px; background: var(--soft); padding: 14px; margin-block: 10px; font-size: 14px; }
 .storage { display: flex; gap: 10px; color: #575046; }
+.decor-setting { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 13px 14px; cursor: pointer; border: 1px solid var(--line); border-radius: 14px; background: #fffefa; }
+.decor-setting strong { font-size: 16px; font-weight: 750; }
+.decor-setting small { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.decor-setting:has(input:checked) { background: #fff3ea; border-color: #edc9b7; }
+.decor-setting:has(input:checked) strong { color: var(--accent-dark); }
+.decor-setting:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.decor-setting:has(input:focus-visible) input { outline: none; }
+.decor-setting input:not(:checked) { background: #817f78; }
+#decor-status:not(:empty) { color: var(--accent-dark); }
 #delete-confirm, #revoke-confirm { margin-top: 6px; background: #fff1e9; }
 #delete-confirm .button, #revoke-confirm .button { margin-right: 12px; }
 #open-settings[aria-expanded=true] .dropdown { transform: rotate(180deg); }

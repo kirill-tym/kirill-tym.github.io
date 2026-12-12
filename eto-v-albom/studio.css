@@ -35,7 +35,7 @@
   font:550 16px/1.35 var(--sans); padding:9px 12px; background:var(--bg); color:var(--ink);
   border:1px solid var(--line); border-radius:12px; box-shadow:none
 }
-.atelier select { padding-right:21px; text-overflow:ellipsis }
+.atelier select { height:44px; padding-right:21px; text-overflow:ellipsis }
 .atelier input::-webkit-date-and-time-value { text-align:left }
 .studio-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:18px }
 .studio-links h3 { grid-column:1/-1 }

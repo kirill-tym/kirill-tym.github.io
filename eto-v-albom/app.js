@@ -59,7 +59,7 @@ const sampleText = [
 ];
 
 // Canvas text must use identical fonts when previewing, printing and exporting offline.
-const printFonts = document.fonts ? Promise.all(["530 92px Caveat", "550 61px Literata", "550 61px Manrope"]
+const printFonts = document.fonts ? Promise.all(["530 92px Caveat", "550 61px Literata", "550 61px Manrope", '400 61px "Marck Script"', '400 61px "Bad Script"']
   .map(font => document.fonts.load(font, "Вечер у озера Aa 2026"))).catch(() => {}) : Promise.resolve();
 
 function notice(message) {
@@ -894,6 +894,8 @@ function selectedBatch() {
 
 function batchSummary() {
   const cards = selectedBatch();
+  byId("batch-lines").hidden = byId("batch-layout").value !== "pair";
+  byId("batch-series").disabled = !cards.length;
   byId("batch-select").textContent = cards.length === cardsInPeriod().length ? "Снять выделение" : "Выбрать все";
   const pages = Album.makePages(cards, byId("batch-layout").value);
   byId("batch-summary").textContent = cardLabel(cards.length) + " · " + sheetLabel(pages.length);
@@ -939,7 +941,7 @@ function runBatch(kind, button) {
       notice("Отмечено как напечатанное: " + cardLabel(cards.length) + ".");
       return;
     }
-    const settings = { ...state.settings, layout: byId("batch-layout").value };
+    const settings = { ...state.settings, layout: byId("batch-layout").value, cutLines: byId("pair-guides").checked };
     const pages = Album.makePages(cards.map(card => ({ ...card })), settings.layout);
     const sheets = await renderSheets(pages, settings);
     if (kind === "print") await preparePrint(sheets, "Podborka-" + Album.localDate());
@@ -1522,6 +1524,7 @@ byId("toggle-printed").onclick = event => {
   });
 };
 byId("open-batch").onclick = openBatch;
+byId("batch-series").onclick = () => PrintStudio.open("series", selectedBatch());
 byId("batch-select").onclick = () => {
   const cards = cardsInPeriod();
   const allSelected = cards.every(card => state.batchIds.has(card.id));

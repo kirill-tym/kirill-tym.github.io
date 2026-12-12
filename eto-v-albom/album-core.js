@@ -5,7 +5,7 @@ const Album = (() => {
   const MM_PER_INCH = 25.4;
   const PAPER_MM = [100, 148];
   const PAPER_COLORS = { white: "#ffffff", cream: "#fff4e3", rose: "#f6e2de" };
-  const captionStyle = value => ["hand", "classic", "sans"].includes(value) ? value : "legacy";
+  const captionStyle = value => ["hand", "marck", "bad", "classic", "sans"].includes(value) ? value : "legacy";
   const HEX_COLOR = /^#[0-9a-f]{6}$/i;
   const AUDIO_LIMIT = 15 * 1024 * 1024;
   const ARCHIVE_LIMIT = 160 * 1024 * 1024;
@@ -745,7 +745,8 @@ const Album = (() => {
     const maxHeight = area.height - dateSpace - (section ? 8 : 19);
     const caption = card.caption.trim();
     const hand = style === "hand";
-    const family = hand ? 'Caveat, cursive' : style === "classic" ? 'Literata, Georgia, serif' : 'Manrope, sans-serif';
+    const family = hand ? 'Caveat, cursive' : style === "classic" ? 'Literata, Georgia, serif' :
+      style === "marck" ? '"Marck Script", cursive' : style === "bad" ? '"Bad Script", cursive' : 'Manrope, sans-serif';
     const ink = captionColors(background).color === "#ffffff" ? "#fff" :
       Object.values(PAPER_COLORS).includes(background) ? "#302a25" : "#000";
     let size = section ? Math.round(section.font * (hand ? 1.52 : 1.02)) : hand ? 92 : 61;
@@ -756,8 +757,8 @@ const Album = (() => {
     ctx.save();
     if (caption) {
       for (; size >= minSize; size -= 3) {
-        ctx.font = (hand ? "530 " : "550 ") + size + "px " + family;
-        step = Math.ceil(size * (hand ? 1.09 : 1.31));
+        ctx.font = (hand ? "530 " : ["marck","bad"].includes(style) ? "400 " : "550 ") + size + "px " + family;
+        step = Math.ceil(size * (hand ? 1.09 : style === "bad" ? 1.66 : 1.31));
         lines = wrappedText(ctx, caption, room - 15);
         if (step * lines.length <= maxHeight) break;
       }
@@ -830,7 +831,7 @@ const Album = (() => {
         placements.push({ photo: result, clipped: cut });
         clipped ||= cut;
       });
-      if (cards.length === 2) {
+      if (cards.length === 2 && settings.cutLines !== false) {
         ctx.strokeStyle = "#a28b79";
         ctx.lineWidth = 1.5;
         ctx.setLineDash([10, 10]);
@@ -993,6 +994,6 @@ const Album = (() => {
 
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
     collageTemplates, collageTemplate, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle,
-    getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, cropAfterDrag, beginPinch, cropAfterPinch,
+    getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, drawPhoto, drawInscription, drawGiftQR, wrappedText, fitImage, toPixels, cropAfterDrag, beginPinch, cropAfterPinch,
     supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
 })();

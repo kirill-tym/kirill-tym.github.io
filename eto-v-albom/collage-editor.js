@@ -913,7 +913,7 @@ const CollageEditor = (() => {
       ++revision;
     });
 
-    function open(sectionIndex = null) {
+    function open(sectionIndex = null, exactProject = false) {
       if (dialog.open) return;
       indexPhotos();
       const settings = getSettings();
@@ -932,7 +932,7 @@ const CollageEditor = (() => {
         : "Выбери секцию, затем перетащи фото или увеличь его двумя пальцами.";
       fillSlots();
       resetHistory();
-      const saved = getDraft();
+      const saved = exactProject ? null : getDraft();
       if (saved) {
         draft = { ...Album.normalizeCollage(saved), paper: Album.paperChoice(saved.paper) };
         fillSlots();
@@ -949,7 +949,7 @@ const CollageEditor = (() => {
       if (saved) notice("Открыт черновик. Стрелка «Отменить» вернёт исходный макет.");
     }
 
-    return { open };
+    return { open, snapshot: () => draft && { ...Album.normalizeCollage(draft), paper: draft.paper } };
   }
 
   return { cardsFor, bindPalette, sectionLabel, mount };

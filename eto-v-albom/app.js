@@ -12,7 +12,7 @@ const useIcon = name => {
 
 const DEFAULT_COLLAGE_DRAG_ANY = true;
 const state = {
-  db: null, cards: [], selected: null, filter: "pending", partner: null,
+  db: null, cards: [], trash: [], selected: null, filter: "pending", partner: null,
   settings: { layout: "caption", paper: "white", orientation: "auto", collage: null, collageDragAny: DEFAULT_COLLAGE_DRAG_ANY }, busy: false,
   examples: false, surprise: false, drafts: {},
   batchIds: new Set(), memory: null, liveAudio: null, recording: null, recordingPending: false,
@@ -279,6 +279,12 @@ function photoTile(card, detailed = true) {
   item.title = title;
   item.setAttribute("aria-label", [title, date].filter(Boolean).join(", "));
   item.append(thumbElement(card));
+  if (card.favorite) {
+    const heart = textElement("span", "", "liked-mark");
+    heart.append(useIcon("heart"));
+    item.append(heart);
+    item.setAttribute("aria-label", item.getAttribute("aria-label") + ", в избранном");
+  }
   if (linked(card) || (detailed && (hasMemory(card) || card.myMemory.trim()))) {
     const changed = card.giftLink && card.giftChanged;
     const label = changed ? "QR с предыдущей версией" : linked(card) ? "Есть QR" : "Есть послание";
@@ -344,14 +350,14 @@ function renderGallery(libraryOnly = false) {
       const active = selected.has(card.id);
       const link = linked(card);
       const stale = Boolean(card.giftLink && card.giftChanged);
-      if (!entry || entry.caption !== card.caption || entry.date !== card.date ||
+      if (!entry || entry.favorite !== card.favorite || entry.caption !== card.caption || entry.date !== card.date ||
           entry.name !== card.name || entry.link !== link || entry.stale !== stale) {
         const button = makeItem(card, false);
         if (sameOrder) {
           entry.button.replaceWith(button);
           if (focusedId === card.id) button.focus({ preventScroll: true });
         }
-        entry = { card, button, active, caption: card.caption, name: card.name, date: card.date, link, stale };
+        entry = { card, button, active, favorite: card.favorite, caption: card.caption, name: card.name, date: card.date, link, stale };
       } else if (entry.active !== active) {
         entry.active = active;
         entry.button.setAttribute("aria-current", active);
@@ -830,6 +836,7 @@ async function preparePrint(sheets, name) {
     await prepareDesktopPrint(pages);
   }
   byId("print-description").textContent = "Xiaomi 1S · фотобумага 4 × 6″";
+  Studio.proof(sheets.length);
   byId("print-dialog").showModal();
   byId("print-dialog").scrollTop = 0;
 }
@@ -1227,7 +1234,8 @@ async function importImages(files) {
 
 async function deleteCards(cards) {
   if (!cards.length) return;
-  await writeCards(cards, "delete");
+  if (cards.some(card => !card.demo)) await Studio.toTrash(cards);
+  else await writeCards(cards, "delete");
   const ids = new Set(cards.map(card => card.id));
   const affected = activePage().some(card => ids.has(card?.id));
   state.cards = state.cards.filter(card => !ids.has(card.id));
@@ -1282,9 +1290,9 @@ byId("more-photo").onclick = byId("mobile-more").onclick = () => {
   byId("actions-title").textContent = custom ? "Коллаж" : "Снимок";
   byId("action-name").textContent = custom ? byId("applied-collage").textContent : titleFor(card);
   byId("delete-confirm").hidden = true;
-  byId("delete-note").textContent = card?.giftLink
-    ? "Фото и заметки исчезнут с устройства. QR-код останется активным. Чтобы закрыть доступ, сначала отключи ссылку в послании."
-    : "Фото и все записи к нему будут удалены с устройства.";
+  Studio.actions(card, custom);
+  byId("delete-note").textContent = card?.demo ? "Пример будет удалён с устройства." :
+    "Кадр и все записи к нему можно вернуть из корзины." + (card?.giftLink ? " QR останется активным. Чтобы закрыть доступ, отключи ссылку в послании." : "");
   byId("actions-dialog").showModal();
 };
 byId("album-query").oninput = () => renderGallery(true);
@@ -1715,6 +1723,7 @@ byId("export-backup").onclick = event => withBusy(event.currentTarget, async () 
     editor.selected = snapshot[0].id;
     editor.filter = snapshot[0].printed ? "printed" : "pending";
   }
+  editor.library = Studio.snapshot(snapshot);
   download(await Album.encodeArchive(snapshot, false, editor), "Fotoalbom-" + Album.localDate() + ".albom.json");
   notice("Копия альбома готова.");
 });
@@ -1725,13 +1734,23 @@ byId("backup-input").onchange = event => {
   if (!file) return;
   withBusy(byId("import-backup"), async () => {
     const { cards, gift, editor } = await Album.decodeArchive(file);
-    const ids = new Set(state.cards.map(card => card.id));
+    const ids = new Set([...state.cards, ...state.trash].map(card => card.id));
     const added = cards.filter(card => !ids.has(card.id));
-    if (!added.length) { notice("Эти кадры уже есть в альбоме."); return; }
+    const incoming = new Set(cards.map(card => card.id));
+    const restored = gift ? [] : state.trash.filter(card => incoming.has(card.id));
+    if (!added.length && !restored.length) {
+      Studio.merge(editor?.library);
+      notice("Эти кадры уже есть в альбоме.");
+      return;
+    }
     // When merging albums, keep the current device's layout and settings.
-    await addCards(added, hasPhotos() ? null : editor);
+    const empty = !hasPhotos();
+    // A newer local version may have a revoked QR or an edited caption.
+    if (restored.length) await Studio.moveBack(restored);
+    if (added.length) await addCards(added, empty ? editor : null);
+    Studio.merge(editor?.library, empty);
     byId("files-dialog").close();
-    notice("Импортировано: " + cardLabel(added.length) + ".");
+    notice("Добавлено " + cardLabel(added.length + restored.length) + (restored.length ? ", в том числе из корзины." : "."));
     if (gift) openMemory();
   });
 };
@@ -1742,7 +1761,7 @@ byId("delete-now").onclick = event => {
   if (card) withBusy(event.currentTarget, async () => {
     await deleteCards([card]);
     byId("actions-dialog").close();
-    notice("Кадр убран из альбома.");
+    notice(card.demo ? "Кадр убран из альбома." : "Кадр в корзине. Его можно вернуть через «Мой альбом».");
   });
 };
 
@@ -1814,6 +1833,7 @@ async function start() {
   sortCards();
   state.examples = Boolean(current()?.demo) && hasPhotos();
   if (!inView().some(card => card.id === state.selected)) state.selected = inView()[0]?.id || null;
+  await Studio.mount().catch(storageProblem);
   refresh();
   byId("add-photos").disabled = false;
   byId("gallery-add").disabled = false;

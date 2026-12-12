@@ -337,7 +337,7 @@ const Album = (() => {
   function readStore(db, storeName, key) {
     return new Promise((resolve, reject) => {
       const store = db.transaction(storeName).objectStore(storeName);
-      const request = key === undefined ? store.getAll() : store.get(key);
+      const request = key === undefined || key instanceof IDBKeyRange ? store.getAll(key) : store.get(key);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -974,6 +974,7 @@ const Album = (() => {
         thumbnail: item.thumbnail ? dataToBlob(item.thumbnail, jpeg, 1024 * 1024) : null,
         name: str(item.name, 100) || "Фото", date: validDate(item.date) ? item.date : "", time: cleanTime(item.time),
         caption: str(item.caption, 120), captionStyle: captionStyle(item.captionStyle),
+        favorite: !data.gift && item.favorite === true,
         myMemory: str(item.myMemory, 1800), otherMemory: str(item.otherMemory, 1800),
         audio: item.audio ? dataToBlob(item.audio, /^(audio\/[\w.+-]+|video\/(?:mp4|webm)|application\/ogg)$/, AUDIO_LIMIT) : null,
         audioName: str(item.audioName, 100), audioLink: cleanLink(item.audioLink), giftLink: cleanGiftLink(item.giftLink),

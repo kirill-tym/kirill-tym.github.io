@@ -207,7 +207,8 @@ const PrintLayouts = (() => {
     const colors=palettes[o.tone];
     const [paper,ink,accent,gold]=colors;
     if (page.layout) {
-      const doc=Album.drawPage(canvas,cards,images,{layout:"custom",collage:page.layout,paper});
+      const collage={...page.layout,slots:page.layout.slots.map((slot,i)=>({...slot,fit:cards[i].fit}))};
+      const doc=Album.drawPage(canvas,cards,images,{layout:"custom",collage,paper});
       return {...doc,cards};
     }
     const {width:w,height:h}=page.size;
@@ -250,7 +251,8 @@ const PrintLayouts = (() => {
         const area=rect(x+margin,y+margin+s,cw-2*margin,ch-margin-s-margin*.55);
         if (o.captions && c) {
           const caption=o.label.trim() || c.caption;
-          placed.clipped=Album.drawInscription(ctx,{caption,captionStyle:o.font,showDate:false},area,paper,
+          const ink=c.captionStyle==="ink" && !o.label.trim() && c.signature?.length;
+          placed.clipped=Album.drawInscription(ctx,{caption,captionStyle:ink?"ink":o.font,signature:c.signature,showDate:false},area,paper,
             {font:cw*.073,dateText:o.dates ? Album.formatDate(c.date) : ""});
         } else if (o.dates && c) label(ctx,Album.formatDate(c.date),x+cw/2,area.y+area.height/2,area.width,Math.round(cw*.043),ink);
       }

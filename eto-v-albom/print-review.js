@@ -23,9 +23,15 @@ const PrintReview = (() => {
     const stale = matches((_, card) => card?.giftLink && card.giftChanged);
     // An advisory threshold. Never block an export of an intentionally soft photo.
     const soft = matches(section => section.photo?.ppi < 180);
+    const cropped = matches(section => {
+      const photo = section.photo;
+      if (!photo?.frame || photo.zoom > 1) return false;
+      return photo.frame.width * photo.frame.height < .58 * photo.width * photo.height;
+    });
     if (stale.length) messages.push("По QR откроется предыдущая версия" + where(stale) + ". Обнови послание, чтобы были видны правки.");
     if (clipped.length) messages.push("Подпись не поместилась целиком" + where(clipped) + ". Сократи текст или выбери другой макет.");
     if (empty.length) messages.push("В коллаже есть пустые места" + where(empty) + ".");
+    if (cropped.length) messages.push("Часть снимка за рамкой" + where(cropped) + ". Проверь края или впиши снимок целиком.");
     if (soft.length) {
       const zoomed = soft.some(i => (sections[i - 1].photo?.zoom || 1) > 1);
       messages.push("Фото может получиться нечётким" + where(soft) + ". " + (zoomed

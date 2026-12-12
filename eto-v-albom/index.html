@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="2.5.0">
+  <meta name="album-version" content="2.6.0">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -19,6 +19,7 @@
   <script src="decor.js"></script>
   <link rel="stylesheet" href="studio.css" media="screen">
   <link rel="stylesheet" href="print-studio.css" media="screen">
+  <link rel="stylesheet" href="photo-lab.css" media="screen">
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
   <script defer src="drive-settings.js"></script>
@@ -29,6 +30,8 @@
   <script defer src="studio.js"></script>
   <script defer src="print-layouts.js"></script>
   <script defer src="print-studio.js"></script>
+  <script defer src="photo-pixels.js"></script>
+  <script defer src="photo-lab.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body class="editor-page">
@@ -137,6 +140,8 @@
     <symbol id="i-heart" viewBox="0 0 32 30"><path stroke-width="2.8" d="M15 26C12 21 1 14 3.3 7.7 5.4 2 11.8 5.3 15 11 17.7 5 25.5-.1 28 5.2c3.7 6.7-9.6 18.6-13 21.4"/></symbol>
     <symbol id="i-saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="m8 12 3 3 5.5-6"/></symbol>
     <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M5 4.5Q5 3 6.5 3h11Q19 3 19 4.5V21l-7-5-7 5Z"/><path d="M9 9h6m-3-3v6"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.3"/><circle cx="15.5" cy="12" r="2.3"/><circle cx="10.5" cy="18" r="2.3"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M3 17 16 4q2-2 4 0t0 4L7 21l-5 1ZM14 6l4 4M3 17l4 4m4 0h10"/></symbol>
     <symbol id="i-attention" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 3.5v.2"/></symbol>
   </svg>
   <header class="topbar">
@@ -176,6 +181,7 @@
                 <button type="button" id="photo-undo" class="icon-button" aria-label="Отменить изменение снимка" title="Отменить" disabled><svg><use href="#i-undo"/></svg></button>
                 <button type="button" id="photo-redo" class="icon-button redo" aria-label="Повторить изменение снимка" title="Повторить" disabled><svg><use href="#i-undo"/></svg></button>
               </div>
+              <button type="button" class="icon-button" id="photo-lab" title="Обработка и границы кадра" aria-label="Обработка и границы кадра" aria-haspopup="dialog"><svg><use href="#i-tune"/></svg></button>
               <button type="button" class="icon-button" id="expand" title="Посмотреть крупнее" aria-label="Посмотреть крупнее" disabled><svg><use href="#i-full"/></svg></button>
             </div>
           </div>
@@ -254,10 +260,11 @@
                 <div class="field-header">
                   <label class="field-label" for="caption">Подпись</label>
                   <label class="font-select"><span id="font-name">Рукописный</span><svg class="dropdown"><use href="#i-down"/></svg>
-                    <select id="font" aria-label="Шрифт подписи"><option value="hand">Рукописный</option><option value="marck">Перо</option><option value="bad">Дневник</option><option value="classic">Классический</option><option value="sans">Печатный</option></select>
+                    <select id="font" aria-label="Шрифт подписи"><option value="hand">Рукописный</option><option value="marck">Перо</option><option value="bad">Дневник</option><option value="classic">Классический</option><option value="sans">Печатный</option><option value="ink">Свой почерк</option></select>
                   </label>
                 </div>
                 <textarea id="caption" rows="2" maxlength="120" placeholder="Что хочется запомнить?" aria-describedby="caption-note"></textarea>
+                <button class="button compact secondary" type="button" id="edit-ink" hidden><svg><use href="#i-pen"/></svg>Изменить подпись от руки</button>
                 <p id="caption-note" class="form-note" role="status" hidden></p>
                 <div class="date-row" id="date-row">
                   <label class="date-field">
@@ -427,6 +434,7 @@
           <button type="button" class="text-button" id="collage-fit-all">Вписать все</button>
         </div>
         <select id="collage-fit"><option value="cover">Заполнить секцию</option><option value="contain">Вписать фото целиком</option></select>
+        <button id="collage-smart" type="button" class="text-button"><svg><use href="#i-spark"/></svg>Сохранить лица в кадре</button>
         <div class="collage-zoom" id="collage-zoom-control" hidden>
           <label class="zoom-label" for="collage-zoom"><span>Масштаб</span><output id="collage-zoom-value" for="collage-zoom">100%</output></label>
           <input id="collage-zoom" type="range" min="1" max="2.5" step=".01" value="1">

@@ -204,7 +204,25 @@ const PrintStudio = (() => {
     fit.onchange=()=>{o.fit=fit.value;rebuild(true);};
     controls.append(field("Кадрирование",fit));
     const cropNote=note("Можно двигать снимки в рамках прямо на листе.");
-    controls.append(cropNote);
+    const smart=button("Сохранить лица на листе",async()=>{
+      if (!ready || state.busy) return;
+      const original=ready;
+      smart.disabled=true;
+      let changed=0;
+      try {
+        for (const [i,place] of original.geometry.placements.entries()) {
+          if (!place?.photo) continue;
+          const result=await PhotoLab.smart(original.geometry.cards[i],place.photo.frame);
+          if (original!==ready || !d.open) return;
+          if (result.values) {o.edits.set(position+"."+i,result.values);changed++;}
+        }
+        paint();
+        notice(changed?"Проверь кадрирование. Обработано "+cardLabel(changed)+".":"На этом листе лиц не нашлось.");
+      } catch {notice("Не удалось обработать лист. Можно вписать фото целиком.");}
+      finally {smart.disabled=false;}
+    },"text-button","spark");
+    smart.id="format-smart";
+    controls.append(cropNote,smart);
     const colors=textElement("div","","format-palette");
     for(const [tone,[color]] of Object.entries(palettes)) {
       const swatch=button("",()=>{setTone(tone);paint();},"format-tone","",tones[tone]);
@@ -284,6 +302,7 @@ const PrintStudio = (() => {
       count.textContent=page?sheetLabel(pages.length):"";
       pageText.textContent=page?[page.size.widthMM+" × "+page.size.heightMM+" мм",pages.length>1?position+1+" / "+pages.length:""].filter(Boolean).join("   ·   "):"";
       cropNote.hidden=o.fit!=="cover" || !page;
+      smart.hidden=cropNote.hidden;
       if (!page) return;
       for (const b of gallery.children) b.classList.toggle("active",page.list.some(c=>c&&c.id===b.dataset.id));
       try {
@@ -293,6 +312,8 @@ const PrintStudio = (() => {
         sheet.style.setProperty("--aspect",String(paper.width/paper.height));
         sheet.classList.toggle("landscape",page.size.landscape);
         const messages=PrintReview.warnings(geometry,geometry.cards);
+        const loss=Math.max(0,...geometry.placements.map(item=>PhotoLab.hiddenPart(item?.photo)));
+        cropNote.textContent=(loss>=8?"Вне рамки до "+loss+"% кадра. ":"")+"Перетащи фото в рамке, чтобы выбрать видимую часть.";
         if(geometry.month && Number(o.day)>geometry.month.days) messages.push("В этом месяце нет выбранного числа.");
         PrintReview.notes(warnings,messages);
         paper.classList.toggle("draggable",o.fit==="cover");

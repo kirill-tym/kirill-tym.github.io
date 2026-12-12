@@ -53,6 +53,14 @@ async function openGift() {
   const title = card.caption.trim() || "Тебе на память";
   element("gift-title").textContent = title;
   element("gift-title").className = Album.captionStyle(card.captionStyle);
+  const pen = element("gift-ink");
+  pen.hidden = card.captionStyle !== "ink" || !card.signature?.length;
+  element("gift-title").hidden = !pen.hidden;
+  if (!pen.hidden) {
+    const ctx = pen.getContext("2d");
+    ctx.clearRect(0,0,pen.width,pen.height);
+    Album.drawInk(ctx,card.signature,{x:18,y:8,width:1164,height:244},"#203344");
+  }
   const photo = element("gift-photo");
   const rotated = card.rotate % 2;
   const aspect = rotated ? card.height / card.width : card.width / card.height;

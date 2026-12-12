@@ -624,6 +624,28 @@ const CollageEditor = (() => {
         date: null, time: null, showDate: Boolean(card?.showDate) });
     }
 
+    byId("collage-smart").onclick = async event => {
+      const control = event.currentTarget;
+      const target = slot();
+      const card = album.get(target?.cardId);
+      const frame = renderedPage?.sections[activeSlot]?.photo?.frame;
+      if (!card || !frame || importing) return;
+      control.disabled = true;
+      const stamp = revision;
+      try {
+        const result = await PhotoLab.smart(card,frame);
+        if (!draft || target !== slot() || stamp !== revision || target.cardId !== card.id) return;
+        if (result.values) {
+          Object.assign(target,result.values);
+          renderInspector();
+          queuePreview();
+        }
+        notice(result.message);
+      } catch {
+        if (draft) notice("Поиск лиц недоступен. Можно вписать снимок целиком.");
+      } finally { control.disabled = false; }
+    };
+
     function setAllCaptions(visible) {
       activeSlots().forEach(item => { item.showCaption = visible; });
       renderInspector();

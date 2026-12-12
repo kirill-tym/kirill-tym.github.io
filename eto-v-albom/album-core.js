@@ -5,7 +5,7 @@ const Album = (() => {
   const MM_PER_INCH = 25.4;
   const PAPER_MM = [100, 148];
   const PAPER_COLORS = { white: "#ffffff", cream: "#fff4e3", rose: "#f6e2de" };
-  const captionStyle = value => ["hand", "marck", "bad", "classic", "sans"].includes(value) ? value : "legacy";
+  const captionStyle = value => ["hand", "marck", "bad", "classic", "sans", "ink"].includes(value) ? value : "legacy";
   const HEX_COLOR = /^#[0-9a-f]{6}$/i;
   const AUDIO_LIMIT = 15 * 1024 * 1024;
   const ARCHIVE_LIMIT = 160 * 1024 * 1024;
@@ -71,6 +71,50 @@ const Album = (() => {
       myMemory: "", otherMemory: "", audio: null, audioName: "", audioLink: "", revealed: false,
       ...values
     };
+  }
+
+  function cleanAdjust(value) {
+    const recipe = {};
+    for (const key of ["brightness","contrast","saturation","warmth"]) {
+      recipe[key] = Number.isFinite(value?.[key]) ? clamp(Math.round(value[key]),-100,100) : 0;
+    }
+    return Object.values(recipe).some(Boolean) ? recipe : null;
+  }
+  // Compact, device-independent paths, in a 1200 × 300 writing space.
+  function cleanSignature(value) {
+    if (!Array.isArray(value) || value.length>180) return null;
+    const ink = [];
+    let total = 0;
+    for (const stroke of value) {
+      if (!Array.isArray(stroke) || !stroke.length || stroke.length%2 || !stroke.every(Number.isFinite)) return null;
+      total += stroke.length;
+      if (total > 32000) return null;
+      ink.push(stroke.map((v,i) => clamp(Math.round(v),0,i%2 ? 300 : 1200)));
+    }
+    return ink.length ? ink : null;
+  }
+  function drawInk(ctx, ink, area, color, fit = true) {
+    if (!ink?.length || area.width < 1 || area.height < 1) return;
+    let left = fit ? 1200 : 0, top = fit ? 300 : 0, right = fit ? 0 : 1200, bottom = fit ? 0 : 300;
+    if (fit) for (const stroke of ink) for (let j=0;j<stroke.length;j+=2) {
+      left = Math.min(left,stroke[j]); top = Math.min(top,stroke[j+1]);
+      right = Math.max(right,stroke[j]); bottom = Math.max(bottom,stroke[j+1]);
+    }
+    const scale = Math.min(area.width / (right-left+(fit?26:0)),area.height/(bottom-top+(fit?26:0)),
+      fit ? area.height/140 : Infinity);
+    ctx.save();
+    ctx.translate(area.x+area.width/2,area.y+area.height/2);
+    ctx.scale(scale,scale);
+    ctx.translate(-(left+right)/2,-(top+bottom)/2);
+    ctx.strokeStyle=color;ctx.lineWidth=7;ctx.lineCap=ctx.lineJoin="round";
+    for (const stroke of ink) {
+      ctx.beginPath();ctx.moveTo(stroke[0],stroke[1]);
+      for (let i=2;i+3<stroke.length;i+=2) {
+        ctx.quadraticCurveTo(stroke[i],stroke[i+1],(stroke[i]+stroke[i+2])/2,(stroke[i+1]+stroke[i+3])/2);
+      }
+      ctx.lineTo(stroke.at(-2)+.01,stroke.at(-1));ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function isAppleMobile() {
@@ -618,10 +662,11 @@ const Album = (() => {
   }
 
   function sectionText(slot, card) {
-    const caption = slot?.showCaption === false ? "" : (slot?.caption ?? card?.caption ?? "").trim();
+    const signature = slot?.showCaption !== false && slot?.caption == null && card?.captionStyle === "ink" && card.signature?.length ? card.signature : null;
+    const caption = signature ? " " : slot?.showCaption === false ? "" : (slot?.caption ?? card?.caption ?? "").trim();
     const dateText = slot?.showDate ? [formatDate(slot.date ?? card?.date), cleanTime(slot.time ?? card?.time)]
       .filter(Boolean).join(" · ") : "";
-    return { caption, dateText };
+    return { caption, dateText, signature };
   }
 
   // The layout picker and the print renderer measure exactly the same photo area.
@@ -719,8 +764,8 @@ const Album = (() => {
       const { font, maxLines, inset, textPadding, textHeight, imageHeight, frame } = sectionMetrics(section, text, lettering);
       const photo = drawCollagePhoto(ctx, images[index], card, slot, frame, background);
       let clipped = false;
-      if (textHeight && lettering) {
-        clipped = drawInscription(ctx, { caption, captionStyle: card?.captionStyle || "hand" }, {
+      if (textHeight && (lettering || text.signature)) {
+        clipped = drawInscription(ctx, { caption, captionStyle: card?.captionStyle || "hand", signature:text.signature }, {
           x: x + inset, y: y + imageHeight, width: section.width - 2 * inset, height: textHeight
         }, background, { dateText, font });
       } else if (caption || dateText) {
@@ -743,7 +788,8 @@ const Album = (() => {
     const dateSize = section ? Math.round(clamp(section.font * .64, 17, area.height * .3)) : 34;
     const dateSpace = date ? Math.round(dateSize * 1.41) : 0;
     const maxHeight = area.height - dateSpace - (section ? 8 : 19);
-    const caption = card.caption.trim();
+    const signature = style === "ink" && card.signature?.length ? card.signature : null;
+    const caption = signature ? "" : card.caption.trim();
     const hand = style === "hand";
     const family = hand ? 'Caveat, cursive' : style === "classic" ? 'Literata, Georgia, serif' :
       style === "marck" ? '"Marck Script", cursive' : style === "bad" ? '"Bad Script", cursive' : 'Manrope, sans-serif';
@@ -773,6 +819,10 @@ const Album = (() => {
     }
     const center = area.x + room / 2;
     let y = area.y + (area.height - (lines.length * step + dateSpace)) / 2;
+    if (signature) {
+      drawInk(ctx,signature,{x:area.x+6,y:area.y+7,width:room-12,height:maxHeight-7},ink);
+      y = area.y + area.height - dateSpace - 4;
+    }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = ink;
@@ -943,7 +993,9 @@ const Album = (() => {
         image: await blobToData(image),
         thumbnail: card.thumbnail ? await blobToData(card.thumbnail) : null,
         audio: card.audio ? await blobToData(card.audio) : null,
-        ...(gift ? { id: newId(), myMemory: "", revealed: false, printed: false } : {})
+        ...(gift ? { id: newId(), myMemory: "", revealed: false, printed: false, favorite:false,
+          signature:card.captionStyle === "ink" ? card.signature : null,
+          caption:card.captionStyle === "ink" ? "" : card.caption } : {})
       });
     }
     const data = { format: "eto-v-albom", version: 1, gift, cards: entries };
@@ -975,6 +1027,7 @@ const Album = (() => {
         thumbnail: item.thumbnail ? dataToBlob(item.thumbnail, jpeg, 1024 * 1024) : null,
         name: str(item.name, 100) || "Фото", date: validDate(item.date) ? item.date : "", time: cleanTime(item.time),
         caption: str(item.caption, 120), captionStyle: captionStyle(item.captionStyle),
+        adjust: cleanAdjust(item.adjust), signature: cleanSignature(item.signature),
         favorite: !data.gift && item.favorite === true,
         myMemory: str(item.myMemory, 1800), otherMemory: str(item.otherMemory, 1800),
         audio: item.audio ? dataToBlob(item.audio, /^(audio\/[\w.+-]+|video\/(?:mp4|webm)|application\/ogg)$/, AUDIO_LIMIT) : null,
@@ -993,7 +1046,7 @@ const Album = (() => {
   }
 
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
-    collageTemplates, collageTemplate, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle,
+    collageTemplates, collageTemplate, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle, cleanSignature, drawInk, cleanAdjust,
     getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, drawPhoto, drawInscription, drawGiftQR, wrappedText, fitImage, toPixels, cropAfterDrag, beginPinch, cropAfterPinch,
     supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
 })();

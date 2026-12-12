@@ -222,15 +222,25 @@ function thumb(card) {
 function sourceImage(card) {
   const key = card.id;
   let source = imageCache.get(key);
+  const recipe = JSON.stringify(card.adjust || null);
+  if (source?.recipe !== recipe) { imageCache.delete(key); source = null; }
   if (source) imageCache.delete(key);
   else {
-    source = Album.imageFrom(card.image || card.src).catch(error => {
+    source = PhotoLab.source(card).catch(error => {
       if (imageCache.get(key) === source) imageCache.delete(key);
       throw error;
     });
+    source.recipe = recipe;
+    source.bytes = card.width * card.height * 4;
   }
   imageCache.set(key, source);
-  if (imageCache.size > 9) imageCache.delete(imageCache.keys().next().value);
+  let total = 0;
+  const budget = (Album.isAppleMobile() ? 70 : 140) * 1024 * 1024;
+  for (const [id, item] of Array.from(imageCache).reverse()) {
+    total += item.bytes || 0;
+    if (id !== key && total > budget) imageCache.delete(id);
+  }
+  while (imageCache.size > 9) imageCache.delete(imageCache.keys().next().value);
   return source;
 }
 
@@ -503,6 +513,7 @@ function renderEditor() {
   byId("palette").hidden = layout === "full" || !hasPage;
   mainPaper(paper);
   byId("open-memory").hidden = custom || !card;
+  byId("photo-lab").hidden = custom || !card;
   byId("mobile-memory").hidden = byId("action-qr").hidden = custom || !card;
   document.querySelector('button[data-tool="caption"]').hidden = custom;
   document.querySelector('button[data-tool="color"]').hidden = layout === "full";
@@ -522,6 +533,8 @@ function renderEditor() {
   if (byId("caption").value !== card.caption) byId("caption").value = card.caption;
   const font = byId("font");
   const style = Album.captionStyle(card.captionStyle);
+  byId("caption").hidden = style === "ink" && !!card.signature?.length;
+  byId("edit-ink").hidden = !byId("caption").hidden;
   if (style === "legacy" && !font.querySelector('[value="legacy"]')) font.add(new Option("Как раньше", "legacy"));
   if (style !== "legacy") font.querySelector('[value="legacy"]')?.remove();
   font.value = style;
@@ -558,6 +571,7 @@ async function paintPreview() {
     }
     displayedPhoto = primaryId;
     const { landscape, widthMM, heightMM, primary } = previewGeometry;
+    PhotoLab.indicate(primary);
     byId("paper").classList.toggle("landscape", landscape);
     byId("paper-label").textContent = widthMM + " × " + heightMM + " мм";
     byId("jpeg-size").textContent = preview.width + " × " + preview.height + " пикселей · 300 dpi";
@@ -630,7 +644,7 @@ const edits = (() => {
   let target;
   let group;
   let lastEdit = 0;
-  const fields = ["rotate", "zoom", "fit", "cropX", "cropY", "caption", "captionStyle", "date", "showDate"];
+  const fields = ["rotate", "zoom", "fit", "cropX", "cropY", "caption", "captionStyle", "date", "showDate", "adjust", "signature"];
   const capture = () => ({
     photo: Object.fromEntries(fields.map(key => [key, target[key]])),
     paper: state.settings.paper, orientation: state.settings.orientation, layout: state.settings.layout,
@@ -685,7 +699,7 @@ function changeCard(values, previewOnly = false, restoring = false) {
   if (!restoring && Object.keys(values).some(key => values[key] !== card[key])) {
     edits.before("caption" in values ? "caption" : null);
   }
-  const publicChange = ["caption","captionStyle","date","showDate","rotate"].some(key =>
+  const publicChange = ["caption","captionStyle","date","showDate","rotate","adjust","signature"].some(key =>
     key in values && card[key] !== values[key] && (key !== "date" || card.showDate));
   Object.assign(card, values);
   if (card.giftLink && publicChange) {
@@ -1417,7 +1431,12 @@ preview.addEventListener("click", event => {
     y >= area.y && y <= area.y + area.height);
   if (index >= 0) collageEditor.open(index);
 });
-byId("font").onchange = event => changeCard({ captionStyle: event.target.value });
+byId("font").onchange = event => {
+  if (event.target.value === "ink") { renderEditor(); PhotoLab.sign(); }
+  else changeCard({ captionStyle: event.target.value });
+};
+byId("edit-ink").onclick = () => PhotoLab.sign();
+byId("photo-lab").onclick = () => PhotoLab.open();
 byId("orientation").onchange = event => changeSettings({ orientation: event.target.value });
 byId("partner").onchange = event => {
   edits.before();
@@ -1650,7 +1669,7 @@ byId("share-gift").onclick = event => {
       if (card === memoryCard()) showGiftStatus("Сохраняем зашифрованную копию в Google Drive…");
       const snapshot = { ...card };
       const savedLink = await AlbumGifts.save(link, snapshot);
-      const changed = ["myMemory","otherMemory","audio","audioLink","caption","captionStyle","date","showDate","rotate"]
+      const changed = ["myMemory","otherMemory","audio","audioLink","caption","captionStyle","date","showDate","rotate","adjust","signature"]
         .some(key => card[key] !== snapshot[key]);
       const updated = { ...card, giftLink: savedLink, giftChanged: changed };
       delete updated.pendingGiftLink;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="2.8.0">
+  <meta name="album-version" content="2.9.0">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -36,6 +36,7 @@
   <script defer src="photo-pixels.js"></script>
   <script defer src="photo-lab.js"></script>
   <script defer src="stories.js"></script>
+  <script defer src="drive-vault.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body class="editor-page">
@@ -637,6 +638,7 @@
     <div class="storage"><svg><use href="#i-lock"/></svg><p id="local-status">Альбом хранится в этом браузере. Перед очисткой данных или сменой телефона сохрани копию.</p></div>
     <div class="menu-actions">
       <button class="menu-item" type="button" id="paper-inventory"><svg><use href="#i-paper"/></svg><span>Запас фотобумаги</span></button>
+      <button class="menu-item" type="button" id="cloud-library" aria-haspopup="dialog"><svg><use href="#i-lock"/></svg><span>Google Диск<small>Синхронизация и история копий</small></span></button>
       <button class="menu-item" type="button" id="export-backup"><svg><use href="#i-download"/></svg>Сохранить копию альбома</button>
       <button class="menu-item" type="button" id="import-backup"><svg><use href="#i-plus"/></svg>Импортировать альбом или карточку</button>
       <button class="menu-item" id="open-settings" type="button" aria-expanded="false" aria-controls="drag-panel"><svg><use href="#i-layout"/></svg>Перетаскивание в коллаже<svg class="dropdown"><use href="#i-down"/></svg></button>

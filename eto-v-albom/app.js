@@ -1744,18 +1744,22 @@ byId("memory-dialog").addEventListener("close", () => {
   renderGallery();
 });
 
-byId("export-backup").onclick = event => withBusy(event.currentTarget, async () => {
-  const snapshot = state.cards.filter(card => !card.demo).map(card => ({ ...card }));
-  if (!snapshot.length) { notice("Добавь свои фото, чтобы сохранить копию."); return; }
+function backupEditor(snapshot) {
   const editor = editorState();
   editor.collage = collageForCards(editor.collage, snapshot);
   const draft = collageForCards(state.drafts.photos, snapshot);
   if (draft) editor.draft = { ...draft, paper: Album.paperChoice(state.drafts.photos.paper) };
   if (!snapshot.some(card => card.id === editor.selected)) {
-    editor.selected = snapshot[0].id;
-    editor.filter = snapshot[0].printed ? "printed" : "pending";
+    editor.selected = snapshot[0]?.id || null;
+    editor.filter = snapshot[0]?.printed ? "printed" : "pending";
   }
   editor.library = Studio.snapshot(snapshot);
+  return editor;
+}
+byId("export-backup").onclick = event => withBusy(event.currentTarget, async () => {
+  const snapshot = state.cards.filter(card => !card.demo).map(card => ({ ...card }));
+  if (!snapshot.length) { notice("Добавь свои фото, чтобы сохранить копию."); return; }
+  const editor = backupEditor(snapshot);
   download(await Album.encodeArchive(snapshot, false, editor), "Fotoalbom-" + Album.localDate() + ".albom.json");
   notice("Копия альбома готова.");
 });

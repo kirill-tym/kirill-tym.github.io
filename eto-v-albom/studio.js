@@ -39,8 +39,8 @@ const Studio = (() => {
     }
     return out;
   }
-  function snapshot(cards) {
-    const out = normalize(library, cards);
+  function snapshot(cards, input = library) {
+    const out = normalize(input, cards);
     out.albums.forEach(a => { delete a.pending; });
     // Example projects are local even if a photo identifier has been reused.
     out.projects = out.projects.filter(project => project.collage.slots.some(s => s.cardId));
@@ -55,6 +55,10 @@ const Studio = (() => {
     }
     if (empty && next.stock !== null) library.stock = next.stock;
     save();
+    showStock();
+  }
+  function install(input) {
+    library=normalize(input,[...state.cards,...state.trash]);
     showStock();
   }
 
@@ -740,6 +744,6 @@ const Studio = (() => {
     showStock();
   }
   return { mount, personal, actions, proof, toTrash, moveBack, libraryView, choose, panel, button, row, field, input,
-    select, menu, note, section, confirmAction, grid, identify, showCard, snapshot, merge, save,
+    select, menu, note, section, confirmAction, grid, identify, showCard, snapshot, merge, install, normalize, save,
     get library() { return library; } };
 })();

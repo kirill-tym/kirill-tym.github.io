@@ -41,7 +41,8 @@ const AlbumGifts = (() => {
   const canSave = () => Boolean(accessToken && Date.now() < expiresAt);
 
   // Google opens its sign-in window only from the user's button click.
-  function connect() {
+  function connect(accountPicker = false) {
+    if (accountPicker) { accessToken = ""; expiresAt = 0; }
     if (canSave()) return Promise.resolve();
     if (!configured()) throw new Error("Google Drive ещё не настроен для альбома.");
     const oauth = globalThis.google?.accounts?.oauth2;
@@ -56,7 +57,7 @@ const AlbumGifts = (() => {
         include_granted_scopes: false,
         callback(result) {
           if (result.error || !result.access_token || !oauth.hasGrantedAllScopes(result, scope)) {
-            reject(new Error("Для загрузки карточки разреши альбому сохранять свои файлы в Google Drive."));
+            reject(new Error("Для работы с Диском разреши альбому сохранять свои файлы в Google Drive."));
             return;
           }
           accessToken = result.access_token;
@@ -69,7 +70,7 @@ const AlbumGifts = (() => {
             : "Не удалось открыть вход в Google. Проверь, разрешены ли всплывающие окна."));
         }
       });
-      tokenClient.requestAccessToken({ prompt: "" });
+      tokenClient.requestAccessToken({ prompt: accountPicker ? "select_account" : "" });
     });
   }
 
@@ -270,7 +271,7 @@ const AlbumGifts = (() => {
     return encrypt(await archive.arrayBuffer(),id,key);
   }
 
-  async function upload(card, payload, metadata, tag) {
+  async function upload(card, payload, metadata, tag, privateFile = null) {
     const path = "/upload/drive/v3/files" + (metadata ? "/" + card.id : "");
     const session = await request(driveURL(path, { uploadType: "resumable", fields: "id,resourceKey" }), {
       method: metadata ? "PATCH" : "POST",
@@ -280,12 +281,12 @@ const AlbumGifts = (() => {
         "X-Upload-Content-Type": payload.type,
         "X-Upload-Content-Length": String(payload.size)
       },
-      body: JSON.stringify(metadata ? {} : {
+      body: JSON.stringify(privateFile || (metadata ? {} : {
         id: card.id,
         name: "Это в альбом — " + card.id.slice(-8) + ".albom.enc",
         mimeType: payload.type,
         appProperties: { [keyProperty]: tag }
-      })
+      }))
     });
     const location = session.headers.get("Location");
     if (!location || !new URL(location).pathname.startsWith("/upload/drive/v3/files")) {
@@ -390,5 +391,67 @@ const AlbumGifts = (() => {
     }
   }
 
-  return { prepare, connect, canSave, isDriveLink, makeLink, save, read, revoke };
+  // A backup has its own namespace and never passes through share(), the
+  // anonymous reader, or the QR file-update path. Every revision has a new ID.
+  const backupType = document.documentElement.dataset.edition === "public" ? "public-v1" : "family-v1";
+  const backupFields = "id,createdTime,size,trashed,ownedByMe,shared,appProperties";
+  const isOurs = file => idPattern.test(file?.id) && file?.ownedByMe === true && !file.trashed &&
+    file.appProperties?.albumVault === backupType && !file.appProperties?.[keyProperty];
+  async function account() {
+    const result = await request(driveURL("/drive/v3/about",{fields:"user(displayName,emailAddress,permissionId)"}));
+    const {user} = await result.json();
+    if (!user?.permissionId) throw new Error("Проверь вход в Google Диск.");
+    return {id:String(user.permissionId), name:user.emailAddress || user.displayName || "Google Диск"};
+  }
+  async function revisions() {
+    const entries=[],seen=new Set();
+    let pageToken="";
+    do {
+      const response = await request(driveURL("/drive/v3/files", {
+        q:"trashed = false and 'me' in owners and appProperties has { key='albumVault' and value='"+backupType+"' }",
+        orderBy:"createdTime desc", pageSize:100, spaces:"drive", fields:"incompleteSearch,nextPageToken,files("+backupFields+")",
+        ...(pageToken?{pageToken}:{})
+      }));
+      const result = await response.json();
+      if (result.incompleteSearch || !Array.isArray(result.files) || seen.has(pageToken)) throw new Error("Не удалось прочитать список копий целиком. Повтори позже.");
+      seen.add(pageToken);
+      entries.push(...result.files.filter(isOurs));
+      pageToken=result.nextPageToken;
+    } while(pageToken && entries.length<100);
+    return entries.slice(0,100);
+  }
+  async function privateMeta(id) {
+    if(!idPattern.test(id)) throw new Error("Неизвестная копия.");
+    const result=await request(driveURL("/drive/v3/files/"+id,{fields:backupFields}));
+    const file=await result.json();
+    if(!isOurs(file)||file.shared!==false||file.id!==id) throw new Error("Копия перемещена или открыта другим людям. Проверь доступ на Диске.");
+    return file;
+  }
+  async function readPrivate(id) {
+    const file=await privateMeta(id);
+    const max=160*1024*1024+1024;
+    if(!Number.isSafeInteger(+file.size)||+file.size>max) throw new Error("Размер копии превышает 160 МБ.");
+    const result=await request(driveURL("/drive/v3/files/"+id,{alt:"media"}));
+    const blob=await result.blob();
+    if(blob.size!==Number(file.size) || blob.size>max) throw new Error("Копия загрузилась не целиком.");
+    return blob;
+  }
+  async function storePrivate(build, expectedId) {
+    const ids=await request(driveURL("/drive/v3/files/generateIds",{count:1,space:"drive"}));
+    const id=(await ids.json()).ids?.[0];
+    if(!idPattern.test(id)) throw new Error("Google Диск не выдал номер для копии.");
+    const payload=await build(id);
+    if(payload.size>160*1024*1024+1024)throw new Error("Размер копии превышает 160 МБ.");
+    const latest=(await revisions())[0]?.id || "";
+    if(latest!==expectedId) throw new Error("Уже есть более новая копия. Подключись заново и сравни последние изменения.");
+    const name="Это в альбом — "+(backupType==="public-v1"?"Студия":"Семейная копия")+" — "+new Date().toISOString().slice(0,16).replace("T"," ").replace(":","-")+" UTC.albom.enc";
+    const uploaded=await upload({id},payload,null,null,{id,name,mimeType:payload.type,appProperties:{albumVault:backupType}});
+    if(uploaded.id!==id)throw new Error("Google Диск вернул другой файл.");
+    const file=await privateMeta(id);
+    if(+file.size!==payload.size)throw new Error("Диск не подтвердил размер копии. Проверь файл перед продолжением.");
+    return file;
+  }
+  const vault=Object.freeze({account,revisions,read:readPrivate,write:storePrivate,type:backupType});
+  function disconnect() {accessToken="";expiresAt=0;}
+  return { prepare, connect, canSave, disconnect, isDriveLink, makeLink, save, read, revoke, vault };
 })();

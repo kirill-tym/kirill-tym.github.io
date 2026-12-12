@@ -387,18 +387,35 @@ const Album = (() => {
     });
   }
 
-  function writeStores(db, names, callback) {
+  function writeStores(db, names, callback, options = {}) {
     return new Promise((resolve, reject) => {
-      const transaction = db.transaction(names, "readwrite");
+      // Advance a small marker in the same transaction as each edit. During
+      // cloud sync, test the marker under the database write lock before
+      // installing a revision prepared while another tab may have edited it.
+      const stores = options.probe || names.includes("settings") ? names : [...names, "settings"];
+      const transaction = db.transaction(stores, "readwrite");
       transaction.oncomplete = () => resolve();
       transaction.onerror = event => reject(event.target.error || transaction.error || new Error("Не удалось записать данные альбома."));
       transaction.onabort = () => reject(transaction.error || new Error("Сохранение отменено."));
-      try {
-        callback(transaction);
-        transaction.commit?.();
-      } catch (error) {
-        transaction.abort();
-        reject(error);
+      const apply = () => {
+        try {
+          callback(transaction);
+          if (!options.probe) transaction.objectStore("settings").put(newId(), "revision");
+          transaction.commit?.();
+        } catch (error) {
+          transaction.abort();
+          reject(error);
+        }
+      };
+      if ("expected" in options) {
+        const read = transaction.objectStore("settings").get("revision");
+        read.onsuccess = () => {
+          if (read.result === options.expected) return apply();
+          transaction.abort();
+          reject(new Error("В другой вкладке изменился альбом. Перезагрузи страницу и сравни копии заново."));
+        };
+      } else {
+        apply();
       }
     });
   }
@@ -411,7 +428,7 @@ const Album = (() => {
         const store = tx.objectStore("settings");
         store.put(new Blob(["1"]), "media-probe");
         store.delete("media-probe");
-      });
+      }, {probe:true});
       return true;
     } catch {
       return false;
@@ -1003,10 +1020,10 @@ const Album = (() => {
     return new Blob([JSON.stringify(data)], { type: "application/json" });
   }
 
-  async function decodeArchive(file) {
+  async function decodeArchive(file, allowEmpty = false) {
     if (file.size > ARCHIVE_LIMIT) throw new Error("Файл альбома больше 160 МБ.");
     const data = JSON.parse(await file.text());
-    if (data?.format !== "eto-v-albom" || data.version !== 1 || !Array.isArray(data.cards) || !data.cards.length) {
+    if (data?.format !== "eto-v-albom" || data.version !== 1 || !Array.isArray(data.cards) || (!allowEmpty && !data.cards.length)) {
       throw new Error("Это не карточка и не копия «Это в альбом».");
     }
     const cards = [];

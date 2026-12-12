@@ -23,3 +23,20 @@
 #book-status { color:var(--accent-dark) }
 #gift-qr { background:#fff }
 #story-song[aria-invalid=true] { outline:1px solid var(--accent-dark) }
+
+#vault-dialog[aria-busy=true] { opacity:1; pointer-events:auto }
+#vault-dialog[aria-busy=true] .vault-content { opacity:.64; cursor:progress }
+#vault-dialog .vault-content > .button { width:100%; margin-top:13px }
+#vault-dialog .vault-user { flex-wrap:nowrap; justify-content:space-between; margin:0 0 12px; padding:0 0 7px; border-bottom:1px solid var(--line) }
+#vault-dialog .vault-user strong { min-width:0; overflow-wrap:anywhere; font-size:13px }
+#vault-dialog .vault-user button { flex:none }
+#vault-dialog .atelier-section { margin-block:10px }
+#vault-dialog .form-note { line-height:1.57 }
+.vault-explanation,.vault-plan,.vault-differences { padding:13px 15px; margin:10px 0; border-radius:15px; background:var(--soft); color:var(--ink); font-size:14px; overflow-wrap:anywhere }
+.vault-differences summary { cursor:pointer; font-weight:730 }
+.vault-explanation { display:flex; align-items:flex-start; gap:10px }
+.vault-explanation .form-note { margin:0 }
+.vault-plan .form-note:last-child { margin-bottom:0 }
+#vault-dialog .format-check { font-size:13px }
+#vault-status:not(:empty) { padding:10px 12px; border-radius:11px; background:var(--tint); color:var(--accent-dark); font-weight:650 }
+#vault-history { background:var(--soft); color:var(--ink); box-shadow:none }

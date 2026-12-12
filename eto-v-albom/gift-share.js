@@ -167,7 +167,15 @@ const AlbumGifts = (() => {
   }
 
   async function encryptedCard(card, id, key) {
-    const archive = await Album.encodeArchive([{ ...card, giftLink: undefined }]);
+    // A recipient can inspect the decrypted file. Include only the fields shown
+    // on the card, never local filenames, album identifiers or a hidden date.
+    const archive = await Album.encodeArchive([{
+      image: card.image, src: card.src, rotate: card.rotate,
+      caption: card.caption, captionStyle: card.captionStyle, showDate: card.showDate,
+      ...(card.showDate ? { date: card.date, time: card.time } : {}),
+      myMemory: card.myMemory, otherMemory: card.otherMemory,
+      audio: card.audio, audioLink: card.audioLink
+    }]);
     if (archive.size + ivSize + 16 > maxBytes) throw new Error("Карточка больше 64 МБ.");
     const iv = crypto.getRandomValues(new Uint8Array(ivSize));
     const secret = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt"]);

@@ -1,11 +1,11 @@
 "use strict";
 
 const RELEASE = {
-  "id": "b67b834258a9ed51a73f9854",
+  "id": "8eab6a971a1da82614d5049b",
   "files": {
     "album-core.js": "292ae1ca235b29d0ef8d2865f1f100d4a42886b07228fca4a6070fbd724af6e7",
     "album.webmanifest": "915d2cf2c9f5065106813021e7d4f2398414bc641df43e7db03cdba0cf1d58ac",
-    "app.js": "a10eac83f1f964a36551a685f97e8b687c6c80c2a233f61e7d2e3cc2057c6a6f",
+    "app.js": "27e2497c55c1d67b3606364c974100a9094d136fa269d4ac3a23770097f821df",
     "apple-touch-icon.png": "0dd3fb89869766fa9d7e9c3550fe1087c2080c72c6768bad68adf12df267029f",
     "brand.svg": "23a2432d6bfba7b66e0d2fe0b141812e97f09f03828ae38c784e8339d5895eab",
     "collage-editor.js": "85d5dc3b683dff5d92d274793947326bc4a0f134d7de0a9dffbf2a4d0c21bb07",
@@ -27,15 +27,15 @@ const RELEASE = {
     "fonts.css": "403795f74f6a6e7a374b6aeb77cc90b7ea4e5aeefa2b497f45a000f84c59be84",
     "gift-page.css": "9380013e1339cf521c0d288c54cd992db2777f4f455752dfbf381d992c397527",
     "gift-page.js": "37bacb2b0e74bc75bee3a2dd499956d396d7b606bed20a537f1bcd611554e91f",
-    "gift-share.js": "f071038c30210c9b42e05194daf9f5ace721d9394a1f737b518feaa89e5adaec",
+    "gift-share.js": "be888b4279e1a7ea2f0e749f83954df29e08de878323da3e8bac3c455b85b823",
     "gift.html": "98e8d754a6313ec26548d77cf6399a258d9591560f9da8be90a0ca1b317b1e03",
     "grain.svg": "dd6d580d0728283b4bee8804becf4acc18dcd2bace3487f55790674ec909bd10",
     "icon-large.png": "8c83f6d1cd33ee3eb8e5b1b898feddf54252f9c2e841666a5467e5bfcb466e59",
     "icon.png": "7e1ecdfdbce8867add0c1ea282d741c913f8f686f8345d80787fd6d93dfebb30",
-    "index.html": "fd840801bb5a2fd3a6aa928fd962519842780989c9da3eae38a673519963cd61",
-    "privacy.html": "92ba797c4eabc9e5bbdfd285aa8e39a0b4999cea151ba5f7dd7b3cc4c765da2e",
+    "index.html": "e6b73915fadcf643b99e9074b0cd713ea02371dbb02b107254ff8aff7d74b2a4",
+    "privacy.html": "e83cab6fd5b21dbac940192a9600a15f1bdbbb924114eab741c03e5442eb6fa7",
     "qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
-    "styles.css": "3f0978cf3c968fe4dc0a60c59915c3c145844cf9ef6b0b4a1d028845b797b0c1",
+    "styles.css": "cbb6f596f11802b6e7bf1a95e6f2a4e2987bbf949240116e2c845f48a01fcc40",
     "updates.js": "2b234c2b3169e08d8bc10db1f0674cd15484c94f7064ebf68003c5fd8e04e36a"
   }
 };

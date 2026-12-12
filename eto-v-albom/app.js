@@ -117,7 +117,7 @@ function collageForCards(value, cards) {
   if (!value) return null;
   const collage = Album.normalizeCollage(value);
   const ids = new Set(cards.map(card => card.id));
-  collage.slots = collage.slots.map(slot => ids.has(slot.cardId) ? slot : { cardId: "" });
+  collage.slots = collage.slots.map(slot => !slot.cardId || ids.has(slot.cardId) ? slot : { cardId: "" });
   return collage.slots.some(slot => slot.cardId) ? collage : null;
 }
 

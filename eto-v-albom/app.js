@@ -49,7 +49,7 @@ const libraryCards = () => {
 const waiting = () => libraryCards().filter(card => !card.printed);
 const inView = () => catalog().filter(card => card.printed === (state.filter === "printed"));
 const memoryCard = () => state.cards.find(card => card.id === state.memory);
-const hasMemory = card => Boolean(card?.otherMemory.trim() || card?.audio || card?.audioLink);
+const hasMemory = card => Boolean(card?.otherMemory.trim() || card?.audio || card?.audioLink || card?.song);
 const linked = card => Boolean(card?.giftLink || card?.audioLink);
 const titleFor = card => card.caption.trim().replace(/\s+/g, " ") || card.name;
 const sortCards = () => state.cards.sort((a, b) => b.added - a.added);
@@ -452,7 +452,7 @@ function syncMemoryStatus(card) {
   const status = byId("memory-status");
   status.textContent = card.giftLink ? (card.giftChanged ? "Есть изменения · обновить QR" : "QR-код добавлен на фото") :
     card.audioLink ? "Ссылка добавлена на фото" : card.surprise && !card.revealed ? "Тебе оставили послание" :
-    card.audio || card.myMemory.trim() || card.otherMemory.trim() ? "Черновик на устройстве" : "Добавить голос или текст";
+    card.audio || card.myMemory.trim() || card.otherMemory.trim() || card.song || card.openAt ? "Черновик на устройстве" : "Добавить голос или текст";
   byId("mobile-memory").classList.toggle("linked", linked(card));
   byId("mobile-memory").classList.toggle("changed", !!(card.giftLink && card.giftChanged));
   byId("mobile-memory").setAttribute("aria-label", "QR-код. " + status.textContent);
@@ -993,7 +993,11 @@ function renderMemory(card) {
   linkNode.hidden = !link;
   if (link) linkNode.href = link;
   else linkNode.removeAttribute("href");
-  for (const id of ["gift-sharing", "memory-details", "memory-manual-link"]) byId(id).hidden = recipient;
+  const song = revealed && Album.cleanLink(card.song);
+  byId("revealed-song").hidden = !song;
+  if (song) byId("revealed-song").href = song;
+  else byId("revealed-song").removeAttribute("href");
+  for (const id of ["gift-sharing", "memory-details", "memory-manual-link", "story-extras"]) byId(id).hidden = recipient;
   byId("author-tools").hidden = !recipient || !revealed;
   byId("recording-tools").hidden = recipient && !revealed;
   byId("record-audio").parentElement.hidden = recipient;
@@ -1006,7 +1010,8 @@ function renderMemory(card) {
   byId("remove-audio").hidden = recipient || !card.audio;
   byId("download-audio").hidden = !card.audio;
   byId("audio-name").textContent = card.audio ? card.audioName || "Аудиозапись прикреплена" : "";
-  byId("export-gift").disabled = !exists;
+  byId("export-gift").disabled = !exists || card.openAt > Date.now();
+  byId("export-gift").title = card.openAt > Date.now() ? "Капсула времени доступна только по QR" : "";
 }
 
 function showMemoryLinkStatus(text, error = false) {
@@ -1090,6 +1095,7 @@ function openMemory() {
   byId("other-memory").value = card.otherMemory;
   byId("memory-details").open = !!card.otherMemory && !state.surprise;
   byId("memory-manual-link").open = false;
+  SharedBook.populate(card);
   renderMemoryLink(card);
   showGiftStatus(card.giftChanged ? "В послании есть изменения. Обнови карточку, чтобы их увидели по QR-коду." : "");
   renderGiftShare(card);
@@ -1653,6 +1659,7 @@ async function finishRecordingForGift(card) {
 byId("share-gift").onclick = event => {
   const card = memoryCard();
   if (!card || state.busy) return;
+  if (!SharedBook.valid()) return;
   if (state.recordingPending) {
     showGiftStatus("Подтверди доступ к микрофону, чтобы сохранить запись.");
     return;
@@ -1671,7 +1678,7 @@ byId("share-gift").onclick = event => {
       if (card === memoryCard()) showGiftStatus("Сохраняем зашифрованную копию в Google Drive…");
       const snapshot = { ...card };
       const savedLink = await AlbumGifts.save(link, snapshot);
-      const changed = ["myMemory","otherMemory","audio","audioLink","caption","captionStyle","date","showDate","rotate","adjust","signature"]
+      const changed = ["myMemory","otherMemory","audio","audioLink","caption","captionStyle","date","showDate","rotate","adjust","signature","song","openAt"]
         .some(key => card[key] !== snapshot[key]);
       const updated = { ...card, giftLink: savedLink, giftChanged: changed };
       delete updated.pendingGiftLink;
@@ -1681,6 +1688,7 @@ byId("share-gift").onclick = event => {
       delete card.pendingGiftLink;
       if (card === memoryCard()) {
         renderGiftShare(card);
+        SharedBook.explain();
         showGiftStatus(changed ? "Фото с QR готово. Обнови послание ещё раз, чтобы добавить последние правки." : "Карточка в Google Drive. QR-код добавлен на фото.");
       }
       if (current() === card) syncMemoryStatus(card);
@@ -1720,7 +1728,7 @@ byId("revoke-now").onclick = event => {
 };
 byId("export-gift").onclick = event => {
   const card = memoryCard();
-  if (hasMemory(card)) withBusy(event.currentTarget, async () => {
+  if (hasMemory(card) && !(card.openAt > Date.now())) withBusy(event.currentTarget, async () => {
     download(await Album.encodeArchive([{ ...card }], true), "Odin-kadr-dve-versii.albom.json");
     notice("Карточка готова. Её можно открыть через «Импортировать альбом или карточку».");
   });

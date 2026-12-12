@@ -21,8 +21,21 @@
   <main>
     <header><img src="brand.svg" alt="" width="34" height="34">это в альбом</header>
     <div id="gift-state">
+      <div id="capsule-wait" hidden>
+        <svg viewBox="0 0 100 84" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="19" width="84" height="54" rx="6" fill="#fff7e8"/><path d="m9 22 41 33 41-33M9 70l30-24m52 24L61 46"/><path d="M50 66c-32-17-11-37 0-20 11-17 32 3 0 20Z" fill="#cd492e" stroke="#cd492e"/></svg>
+        <h1>Капсула времени</h1>
+        <time id="capsule-opens"></time>
+      </div>
       <p id="gift-loading" role="status">Открываем послание…</p>
       <button type="button" id="retry" hidden>Попробовать снова</button>
+    </div>
+    <div id="book-nav" hidden>
+      <h2 id="book-title"></h2>
+      <nav aria-label="Листать альбом">
+        <button type="button" id="book-prev" aria-label="Предыдущее фото">←</button>
+        <span id="book-position" aria-live="polite"></span>
+        <button type="button" id="book-next" aria-label="Следующее фото">→</button>
+      </nav>
     </div>
     <article id="gift-card" hidden>
       <div class="photograph">
@@ -45,6 +58,7 @@
         <p id="gift-first-memory" hidden></p>
         <p id="gift-memory" hidden></p>
         <a id="gift-external-audio" target="_blank" rel="noopener noreferrer" hidden>Открыть запись по ссылке</a>
+        <a id="gift-song" target="_blank" rel="noopener noreferrer" hidden>Послушать песню</a>
       </div>
     </article>
   </main>

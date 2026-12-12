@@ -27,7 +27,8 @@ const Studio = (() => {
       out.albums.push({ id: item.id, name: cleanName(item.name), ids,
         cover: ids.includes(item.cover) ? item.cover : ids[0] || "",
         color: ["blue", "leaf", "rose", "ochre"].includes(item.color) ? item.color : "blue",
-        link: AlbumGifts.isDriveLink(item.link) ? item.link : "" });
+        link: AlbumGifts.isDriveLink(item.link) ? item.link : "",
+        pending: AlbumGifts.isDriveLink(item.pending) ? item.pending : "" });
     }
     for (const item of safeList(input?.projects)) {
       if (!validId(item?.id) || !cleanName(item.name) || used.has(item.id)) continue;
@@ -40,6 +41,7 @@ const Studio = (() => {
   }
   function snapshot(cards) {
     const out = normalize(library, cards);
+    out.albums.forEach(a => { delete a.pending; });
     // Example projects are local even if a photo identifier has been reused.
     out.projects = out.projects.filter(project => project.collage.slots.some(s => s.cardId));
     return out;
@@ -423,7 +425,11 @@ const Studio = (() => {
       }, true), "text-button danger");
       remove.disabled = !!album.link;
       body.append(remove);
-      if (album.link) body.append(note("Перед удалением альбома отключи его QR."));
+      if (album.link) {
+        const hint=note("Перед удалением альбома отключи его QR.");
+        hint.classList.add("qr-removal");
+        body.append(hint);
+      }
     }
     render();
   }

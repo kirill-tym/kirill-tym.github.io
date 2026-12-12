@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="2.7.0">
+  <meta name="album-version" content="2.8.0">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="print-studio.css" media="screen">
   <link rel="stylesheet" href="photo-lab.css" media="screen">
   <link rel="stylesheet" href="themes.css" media="screen">
+  <link rel="stylesheet" href="stories.css" media="screen">
   <script src="themes.js"></script>
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
@@ -34,6 +35,7 @@
   <script defer src="print-studio.js"></script>
   <script defer src="photo-pixels.js"></script>
   <script defer src="photo-lab.js"></script>
+  <script defer src="stories.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body class="editor-page">
@@ -527,6 +529,7 @@
       <h3>Вторая версия</h3>
       <p id="revealed-copy"></p>
       <a id="revealed-link" target="_blank" rel="noopener noreferrer" hidden>Открыть историю по ссылке</a>
+      <a id="revealed-song" target="_blank" rel="noopener noreferrer" hidden>Послушать песню</a>
     </div>
     <div class="recording-tools" id="recording-tools">
       <div class="audio-actions">
@@ -541,6 +544,23 @@
       </div>
     </div>
     <button class="text-button" type="button" id="author-tools" hidden>Редактировать послание</button>
+    <div id="story-extras">
+      <details id="story-more">
+        <summary><svg><use href="#i-envelope"/></svg><span id="story-summary">Музыка и капсула времени</span></summary>
+        <label for="story-song" class="field-label">Песня этого дня</label>
+        <input id="story-song" type="url" inputmode="url" placeholder="Ссылка на трек · https://" maxlength="360" autocomplete="off" spellcheck="false" aria-describedby="song-note">
+        <div class="song-line"><a id="story-listen" href="#" target="_blank" rel="noopener noreferrer" hidden>Послушать</a><button id="story-clear" type="button" class="text-button" hidden>Убрать песню</button></div>
+        <p class="form-note" id="song-note" role="status"></p>
+        <label class="format-check">Капсула времени<input id="story-lock" type="checkbox" class="switch" role="switch"></label>
+        <div id="capsule-fields" hidden>
+          <label for="story-date" class="field-label">Открыть по QR с полуночи</label>
+          <input type="date" id="story-date" max="2099-12-31" aria-describedby="capsule-note">
+          <p id="capsule-note" class="form-note"></p>
+          <p class="form-note">До этой даты под замком будут фото, текст и звук. Оригинал на устройстве остаётся доступным. Для открытия понадобятся интернет и служба времени drand. Сохрани свою копию.</p>
+        </div>
+      </details>
+      <p class="form-note" id="story-status" role="status"></p>
+    </div>
     <div class="gift-sharing" id="gift-sharing">
       <div class="gift-result" id="gift-result" hidden>
         <canvas id="gift-qr" width="320" height="320" role="img" aria-label="QR-код послания"></canvas>

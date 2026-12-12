@@ -1032,6 +1032,7 @@ const Album = (() => {
         myMemory: str(item.myMemory, 1800), otherMemory: str(item.otherMemory, 1800),
         audio: item.audio ? dataToBlob(item.audio, /^(audio\/[\w.+-]+|video\/(?:mp4|webm)|application\/ogg)$/, AUDIO_LIMIT) : null,
         audioName: str(item.audioName, 100), audioLink: cleanLink(item.audioLink), giftLink: cleanGiftLink(item.giftLink),
+        song: cleanLink(item.song), openAt: !data.gift && Number.isSafeInteger(item.openAt) && item.openAt > 0 && item.openAt < 4102444800000 ? item.openAt : 0,
         surprise: data.gift === true || item.surprise === true, giftChanged: item.giftChanged === true,
         revealed: item.revealed === true && !!str(item.myMemory, 1800).trim(), printed: item.printed === true, showDate: item.showDate !== false,
         rotate: Math.round(safeNumber(item.rotate, 0, 3, 0)), zoom: safeNumber(item.zoom, 1, 2.5, 1),

@@ -1,11 +1,11 @@
 "use strict";
 
 const RELEASE = {
-  "id": "738f5d5e899f80a77a5ca4f0",
+  "id": "a1930803657aa17eb3e483e3",
   "files": {
-    "album-core.js": "62f41625e4117f2f04fec9e8f22f070fd1109f9e80c331fa33dfc074a9aa437c",
+    "album-core.js": "125ced6476ce446bc3b4c5fef009c6178b2d450ef8725c73a0544ecca9d2ad1d",
     "album.webmanifest": "8df2370900379e962bbcd45961b8130c0a7f44a0ef21d9c38d72a140fde4a744",
-    "app.js": "fdd663ac44d26907fbf663d86ef0465c05a4be44aa5be2237888d20ee673d1a3",
+    "app.js": "493e1580f3b78abe810ed926523601bc6e79735ecc62bb90b4ab4de06583b17a",
     "apple-touch-icon.png": "0dd3fb89869766fa9d7e9c3550fe1087c2080c72c6768bad68adf12df267029f",
     "brand.svg": "23a2432d6bfba7b66e0d2fe0b141812e97f09f03828ae38c784e8339d5895eab",
     "collage-editor.js": "9cb2673bc3902da7ed3a0c0bc45650c0a788677244eab20bf8201df33cecd566",
@@ -36,15 +36,15 @@ const RELEASE = {
     "fonts/marck-script-cyrillic.woff2": "457f5ae9dd211fb276e605a4ce3ecb35cbe1aee8bb1a54698c81d7834873ed06",
     "fonts/marck-script-latin.woff2": "b32acf77642711e18c14d57aabeefa02ee25664a7f40929ee5f72396557b6e76",
     "fonts.css": "30936501d95c94b3f32af44bd26448a8733dd653d6ecb65f6658bc6387f501b8",
-    "gift-page.css": "55f9249bf6108187fccff4429b7db1c08eb4bf5d28d1a8f680c9a1081766ab93",
-    "gift-page.js": "98c4652f920048ae53a0e2426f8e05d66587d2ce0a68ebb074ebe44bc509371e",
-    "gift-share.js": "56a8b9be7ac54dd1d2c4ecb91ec48060426571bb0f17251dc196726a01c0c386",
+    "gift-page.css": "c64d3ab48c0795040b5306cd9c704009852a5a64cf1f3b6a4dc2e359d635839e",
+    "gift-page.js": "cfb4d150b40b6675a20666c6c83cd6beb3865372ec55f18f76aa7e796b54cc58",
+    "gift-share.js": "ef450a1f33d429b9870c49e5980d61db7f9c7d60407a02b180dacb1e08978cec",
     "gift-stationery.css": "72ec77ed8a471cfbbfa320232d385daef777adfe602f7614b079fe5e776c0fc0",
-    "gift.html": "c6be76a35175c8042244093693219782dcd23e845f9314f93b9b1e35fc6f30e3",
+    "gift.html": "9d155afe64baa24c52d1413a79f69f1192378d2d6ba1c72e2c37597a10818550",
     "grain.svg": "dd6d580d0728283b4bee8804becf4acc18dcd2bace3487f55790674ec909bd10",
     "icon-large.png": "8c83f6d1cd33ee3eb8e5b1b898feddf54252f9c2e841666a5467e5bfcb466e59",
     "icon.png": "7e1ecdfdbce8867add0c1ea282d741c913f8f686f8345d80787fd6d93dfebb30",
-    "index.html": "c449b434f04eec999b4acd7e493772caeec6d3f9670b7ea27645533e0adf7676",
+    "index.html": "cfb46321467bb5011031674a7964c24c72b59b5b0c823bc069468d3a87a4f340",
     "keepsakes/balloon.webp": "834c178f8ee7e3c3bdb8809a17087c53c448cf61cce550c588a9feb08c3ffcf2",
     "keepsakes/chamomile.webp": "395d4746fcc47f6156e1ed06c4ab909209a7a6f8362e1541445c4a45b103dc96",
     "keepsakes/coast.webp": "4480a599c3909d9291e77fda793b666a86f1b96d6f07182230be080fb2912168",
@@ -65,17 +65,20 @@ const RELEASE = {
     "print-review.js": "3af0e91e28cdf55b2245ceedca59b41c22374db150700523ec1cf6db4ab7a11a",
     "print-studio.css": "ac8e581a16da93a19bf2057b0c9b3444a0c3cad46eb21022675bbdb399228d45",
     "print-studio.js": "a743e99fd49465d11a3bf876c64eac4adb23073b0033fda936715688a0df66db",
-    "privacy.html": "13505432662147c391d6439f2b0691dd4577d291bf913e70a4d063003f4daa80",
+    "privacy.html": "2e443531e013075ad199bc69a8eb3d5df17695f73218fc6d47ea07853458ab79",
     "qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
     "stationery.css": "6f0ab0fa1f00383473afcacba95705fd88041e37de9294fe6f89af9c635a302c",
+    "stories.css": "538a80562f38f859c8043da60c27ac35445b1b01f1f714795db5b5b0560ded08",
+    "stories.js": "06e0b72ea7088e3fb6c586d1962a69bb0b8ab009528bcd9737de191be78ca49a",
     "studio.css": "56e47bdfbfd6d5ab7c35a462cbc1de6a3517682fff789f527e803698626588f5",
-    "studio.js": "f4678ebce6d8bb83dbf07c4084f4fdf789be544e8b56e22d653df5bc082eb230",
+    "studio.js": "9725dc03702979c4d9f591cfa90f7ed0515dddd1ab8c84d1aa28f4f98ee0d368",
     "styles.css": "56eb51f1a2cbcc1d71e62932ad570dc3a67ec546116636aefc0733322a0a9254",
     "themes.css": "b1aa12bea3d6c2c0dee2206bc4a8d39370a9cf1f9ad364f0f381ebeefc2d17c5",
     "themes.js": "54c8d342ba3b58b51348af78bbec528d38e841c570f4e7802cf9c894ba4fb30f",
     "updates.js": "2b234c2b3169e08d8bc10db1f0674cd15484c94f7064ebf68003c5fd8e04e36a",
     "vendor/facefinder.bin": "d8014993e7298c7b1865d1f8b855d6dbf4ec5c808bf879e2091ab6837abf90cd",
-    "vendor/pico.min.js": "2cada9500d80f36d72646173f0063f12b5ff50d0a40876418048d5af47a41456"
+    "vendor/pico.min.js": "2cada9500d80f36d72646173f0063f12b5ff50d0a40876418048d5af47a41456",
+    "vendor/time-lock.js": "e7d104a54abd5d51e49fd11eff8a183349c7b1490da99fe31d6c154d3e1fc24e"
   }
 };
 

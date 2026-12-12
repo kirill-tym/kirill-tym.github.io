@@ -166,11 +166,18 @@ const AlbumGifts = (() => {
     return encode(await crypto.subtle.digest("SHA-256", key));
   }
 
-  async function sharedEntry(card) {
+  async function sharedEntry(card, book = false) {
     // A recipient can inspect the decrypted file. Include only the fields shown
     // on the card, never local filenames, album identifiers or a hidden date.
-    const image = card.adjust && typeof PhotoLab !== "undefined"
-      ? await Album.encodeJPEG(await PhotoLab.source(card), .94) : card.image;
+    let image = card.image;
+    if ((book || card.adjust) && typeof PhotoLab !== "undefined") {
+      const source = await PhotoLab.source(card);
+      if (book) {
+        const preview = PhotoLab.raster(source,0,1600);
+        image = await Album.encodeJPEG(preview,.9);
+        preview.width = preview.height = 1;
+      } else image = await Album.encodeJPEG(source,.94);
+    }
     const ink = card.captionStyle === "ink" && card.signature?.length;
     return {
       image, src: card.src, rotate: card.rotate,
@@ -178,17 +185,89 @@ const AlbumGifts = (() => {
       ...(ink ? { signature:card.signature } : {}),
       ...(card.showDate ? { date: card.date, time: card.time } : {}),
       myMemory: card.myMemory, otherMemory: card.otherMemory,
-      audio: card.audio, audioLink: card.audioLink
+      audio: card.audio, audioLink: card.audioLink, song: Album.cleanLink(card.song)
     };
   }
 
-  async function encryptedCard(card, id, key) {
-    const archive = await Album.encodeArchive([await sharedEntry(card)]);
-    if (archive.size + ivSize + 16 > maxBytes) throw new Error("Карточка больше 64 МБ.");
+  async function encrypt(bytes, id, key) {
     const iv = crypto.getRandomValues(new Uint8Array(ivSize));
     const secret = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt"]);
-    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encoder.encode(id) }, secret, await archive.arrayBuffer());
+    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encoder.encode(id) }, secret, bytes);
     return new Blob([iv, data], { type: "application/octet-stream" });
+  }
+
+  async function decrypt(bytes, id, key) {
+    const secret = await crypto.subtle.importKey("raw",key,"AES-GCM",false,["decrypt"]);
+    return crypto.subtle.decrypt({ name:"AES-GCM",iv:bytes.slice(0,ivSize),additionalData:encoder.encode(id) },
+      secret,bytes.slice(ivSize));
+  }
+
+  let clockLoading;
+  function clock() {
+    if (globalThis.AlbumClock) return Promise.resolve(globalThis.AlbumClock);
+    if (!clockLoading) clockLoading = new Promise((resolve,reject) => {
+      const node = document.createElement("script");
+      node.src = "vendor/time-lock.js";
+      node.onload = () => resolve(globalThis.AlbumClock);
+      node.onerror = () => {
+        node.remove();
+        clockLoading = null;
+        reject(new Error("Модуль капсулы не загрузился. Проверь соединение."));
+      };
+      document.head.append(node);
+    });
+    return clockLoading;
+  }
+  // The QR protects the envelope. Inside it, a distinct random key is locked
+  // to a future Quicknet round. The recipient's local date is only a UI hint.
+  async function lockCapsule(archive, id, at) {
+    if (!Number.isSafeInteger(at) || at>=4102444800000) throw new Error("Укажи дату до 2100 года.");
+    const secret = crypto.getRandomValues(new Uint8Array(32));
+    try {
+      const wrapped = await (await clock()).seal(secret,at);
+      const header = encoder.encode(JSON.stringify({at,wrapped}));
+      const body = await encrypt(await archive.arrayBuffer(),"capsule:"+id+":"+at,secret);
+      return new Blob([new Uint8Array([69,84,65,1,header.length>>8,header.length&255]), header, body]);
+    } finally { secret.fill(0); }
+  }
+  async function unlockCapsule(buffer, id) {
+    const bytes=new Uint8Array(buffer);
+    if (bytes[0]!==69 || bytes[1]!==84 || bytes[2]!==65) return {buffer};
+    const size=bytes[4]*256+bytes[5];
+    if (bytes[3]!==1 || !size || size>3072 || bytes.length<size+34) throw new Error("Повреждённая капсула времени.");
+    const {at,wrapped}=JSON.parse(new TextDecoder().decode(bytes.subarray(6,6+size)));
+    if(!Number.isSafeInteger(at)||at<1692803367000||at>=4102444800000)throw new Error("Дата капсулы повреждена.");
+    if(at>Date.now())return {lockedUntil:at};
+    try {
+      const secret=await (await clock()).open(wrapped,at);
+      try {
+        return {buffer:await decrypt(buffer.slice(size+6),"capsule:"+id+":"+at,secret)};
+      } finally { secret.fill(0); }
+    } catch {
+      throw new Error("Пока не удалось получить подтверждение времени. Проверь интернет и попробуй открыть капсулу ещё раз.");
+    }
+  }
+
+  async function encryptedCard(card, id, key) {
+    const entries=[];
+    const book=Array.isArray(card.bookCards);
+    if (book) {
+      if (!card.bookCards.length) throw new Error("Добавь в альбом снимки.");
+      if (card.bookCards.some(c=>c.openAt>Date.now())) throw new Error("Исключи из подборки капсулы, которые ещё не открылись.");
+      let size=0;
+      for (const [i,source] of card.bookCards.entries()) {
+        if (source.demo) throw new Error("Для публикации нужны личные снимки.");
+        card.onProgress?.(i+1,card.bookCards.length);
+        const entry=await sharedEntry(source,true);
+        size+=entry.image.size+(entry.audio?.size||0);
+        if (size*4/3>=maxBytes) throw new Error("Для одного QR нужно меньше 64 МБ. Раздели подборку на два альбома.");
+        entries.push(entry);
+      }
+    } else entries.push(await sharedEntry(card));
+    let archive = await Album.encodeArchive(entries,false,book ? {bookTitle:String(card.bookTitle||"Альбом").slice(0,64)} : null);
+    if (archive.size + 4096 > maxBytes) throw new Error("Для одного QR нужно меньше 64 МБ. Уменьши подборку или аудиофайлы.");
+    if (!book && card.openAt>Date.now()) archive=await lockCapsule(archive,id,card.openAt);
+    return encrypt(await archive.arrayBuffer(),id,key);
   }
 
   async function upload(card, payload, metadata, tag) {
@@ -275,23 +354,24 @@ const AlbumGifts = (() => {
     return new Blob(chunks).arrayBuffer();
   }
 
-  async function read() {
+  async function read(asBook = false) {
     const card = parse(location.hash);
     const response = await request(driveURL("/drive/v3/files/" + card.id, { alt: "media" }), {
       anonymous: true, headers: resourceHeaders(card)
     });
     const payload = await readPayload(response);
-    const key = await crypto.subtle.importKey("raw", card.key, "AES-GCM", false, ["decrypt"]);
     let archive;
     try {
-      archive = await crypto.subtle.decrypt({
-        name: "AES-GCM", iv: payload.slice(0, ivSize), additionalData: encoder.encode(card.id)
-      }, key, payload.slice(ivSize));
+      archive = await decrypt(payload,card.id,card.key);
     } catch {
       throw new Error("Не удалось открыть карточку. Проверь, что ссылка скопирована целиком.");
     }
-    const { cards } = await Album.decodeArchive(new Blob([archive]));
-    if (cards.length !== 1) throw new Error("Файл карточки повреждён.");
+    const unlocked = await unlockCapsule(archive,card.id);
+    if (unlocked.lockedUntil) return {lockedUntil:unlocked.lockedUntil};
+    const { cards,editor } = await Album.decodeArchive(new Blob([unlocked.buffer]));
+    const title = typeof editor?.bookTitle === "string" ? editor.bookTitle.slice(0,64) : "";
+    if (!title && cards.length !== 1) throw new Error("Файл карточки повреждён.");
+    if (asBook) return { cards, title };
     return cards[0];
   }
 

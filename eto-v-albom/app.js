@@ -446,7 +446,7 @@ function renderEditor() {
   byId("open-memory").hidden = custom || !card;
   byId("mobile-memory").hidden = byId("action-qr").hidden = custom || !card;
   document.querySelector('button[data-tool="caption"]').hidden = custom;
-  document.querySelector('button[data-tool="color"]').hidden = custom || layout === "full";
+  document.querySelector('button[data-tool="color"]').hidden = layout === "full";
   for (const id of ["export-jpg", "export-pdf", "print-one", "toggle-printed", "save-as", "expand", "mobile-more", "more-photo"]) {
     byId(id).disabled = !hasPage;
   }
@@ -508,7 +508,7 @@ async function paintPreview() {
     const canPan = !!primary && cards[0].fit === "cover" && (primary.overflowX > 1 || primary.overflowY > 1);
     preview.classList.toggle("pannable", canPan);
     preview.classList.toggle("zoomable", !!primary && cards[0].fit === "cover");
-    byId("preview-note").textContent = settings.layout === "custom" ? "Нажми «Изменить коллаж» для редактирования." :
+    byId("preview-note").textContent = settings.layout === "custom" ? "Нажми на секцию коллажа, чтобы её изменить." :
       canPan ? "Перетащи снимок внутри рамки." :
         cards[0].fit === "contain" ? "Виден весь снимок." : "Увеличь масштаб, чтобы сместить кадр.";
     preview.setAttribute("aria-label", "Лист для печати " + widthMM + " на " + heightMM + " мм. " + pageCards.map(titleFor).join(". "));
@@ -985,7 +985,7 @@ byId("gift-send").onclick = async () => {
 function renderGiftShare(card) {
   forgetSharedLink();
   const date = card.showDate && [Album.formatDate(card.date), card.time].filter(Boolean).join(" · ");
-  byId("gift-contents").textContent = "На твоём Google Диске сохранятся зашифрованные фото целиком, текст и звук." +
+  byId("gift-contents").textContent = "Весь снимок без обрезки, текст и звук сохранятся на твоём Google Диске в зашифрованном виде." +
     (date ? " Дата на карточке — " + date + "." : "");
   const link = Album.cleanGiftLink(card.giftLink);
   const drive = AlbumGifts.isDriveLink(link);
@@ -1337,6 +1337,16 @@ byId("layout-options").onclick = event => {
   else changeSettings({ layout: option.dataset.layout });
 };
 byId("edit-collage").onclick = () => collageEditor.open();
+preview.addEventListener("click", event => {
+  const page = previewGeometry;
+  if (state.settings.layout !== "custom" || !page?.sections || previewPending) return;
+  const rect = preview.getBoundingClientRect();
+  const x = (event.clientX - rect.left) * page.width / rect.width;
+  const y = (event.clientY - rect.top) * page.height / rect.height;
+  const index = page.sections.findIndex(area => x >= area.x && x <= area.x + area.width &&
+    y >= area.y && y <= area.y + area.height);
+  if (index >= 0) collageEditor.open(index);
+});
 byId("font").onchange = event => changeCard({ captionStyle: event.target.value });
 byId("orientation").onchange = event => changeSettings({ orientation: event.target.value });
 byId("partner").onchange = event => {

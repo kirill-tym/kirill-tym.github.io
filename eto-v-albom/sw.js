@@ -1,14 +1,14 @@
 "use strict";
 
 const RELEASE = {
-  "id": "88bc2ed52961846e08d1c209",
+  "id": "aeef3ca7cac06c9da6055c4a",
   "files": {
     "album-core.js": "f6c6459ca5075488aac8ea8bdcef6b73e4337c8ce06d4d5ecf7c6116bd79719b",
     "album.webmanifest": "915d2cf2c9f5065106813021e7d4f2398414bc641df43e7db03cdba0cf1d58ac",
-    "app.js": "6363dcb70827740fcf4d61ecf82800630f6608d41b2341b329667cb74720f939",
+    "app.js": "cf4feb1629762a73a93a869ec86a24da95bafd7ff87d7b516db0cb987410dc08",
     "apple-touch-icon.png": "0dd3fb89869766fa9d7e9c3550fe1087c2080c72c6768bad68adf12df267029f",
     "brand.svg": "23a2432d6bfba7b66e0d2fe0b141812e97f09f03828ae38c784e8339d5895eab",
-    "collage-editor.js": "a2356ec40671aef0c8a7c64f77db0a5275b6ff5679b814bc5784ad4dc7340552",
+    "collage-editor.js": "213fbc456442c783319e18b9c9e4cc7f66b1ab068a9537a6cef4594424038bca",
     "demo/coffee-thumb.jpg": "8ccef49e5ab80110a3e16c50ba1bf4af284ffc5e2ed4da3e018c1f5d29debacb",
     "demo/coffee-v2-thumb.jpg": "2fb8d14feb908b82503ba827ad9898a69d8f96a87d110f4f6018be4a2a87497d",
     "demo/coffee-v2.jpg": "69227d9555afc92f789df4d6e042539b3491059328f26fd2515e8b8a002f7c6e",
@@ -38,11 +38,11 @@ const RELEASE = {
     "grain.svg": "dd6d580d0728283b4bee8804becf4acc18dcd2bace3487f55790674ec909bd10",
     "icon-large.png": "8c83f6d1cd33ee3eb8e5b1b898feddf54252f9c2e841666a5467e5bfcb466e59",
     "icon.png": "7e1ecdfdbce8867add0c1ea282d741c913f8f686f8345d80787fd6d93dfebb30",
-    "index.html": "ad2dd769ff47a996e16de50746f310e43e9786339d7da82bfec933a3271e9fa4",
+    "index.html": "79830620f118ac1a4c96e1f03a1786e5201c529e32f4c276740ae677fcab2c7f",
     "print-review.js": "fb1c4652f028e952f481fdc63b11fc4d2558d36f7bf4fc1b89a3d47bcfc58f54",
     "privacy.html": "13505432662147c391d6439f2b0691dd4577d291bf913e70a4d063003f4daa80",
     "qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
-    "styles.css": "cc2f79b3d59fb0d5602ee1869ecd8831103e06fd2fdc563b9330180f9e1935f1",
+    "styles.css": "5edcf6a93da951e62d5fd476b237921aaa5383cbdf4d7e5cf33b81bf54e9f984",
     "updates.js": "2b234c2b3169e08d8bc10db1f0674cd15484c94f7064ebf68003c5fd8e04e36a"
   }
 };

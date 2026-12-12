@@ -122,6 +122,7 @@ svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width:
 #preview.zoomable { touch-action: none; }
 #preview.pannable { cursor: grab; }
 #preview.pannable:active { cursor: grabbing; }
+.mat[data-layout="custom"] #preview { cursor: pointer; touch-action: manipulation; }
 .tape {
   position: absolute; pointer-events: none; width: 36%; height: 5.6%; max-width: 164px; max-height: 36px;
   top: 0; left: 50%; transform: translate(-50%,-51%) rotate(-5deg);

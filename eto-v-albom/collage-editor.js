@@ -628,7 +628,7 @@ const CollageEditor = (() => {
       ++revision;
     });
 
-    function open() {
+    function open(sectionIndex = null) {
       if (dialog.open) return;
       const settings = getSettings();
       draft = { ...Album.normalizeCollage(settings.collage), paper: Album.paperChoice(settings.paper) };
@@ -650,6 +650,13 @@ const CollageEditor = (() => {
       if (saved) {
         draft = { ...Album.normalizeCollage(saved), paper: Album.paperChoice(saved.paper) };
         fillSlots();
+      }
+      if (sectionIndex !== null) {
+        const id = settings.collage?.slots?.[sectionIndex]?.cardId;
+        const match = id && activeSlots().findIndex(item => item.cardId === id);
+        activeSlot = id && match >= 0 && draft.slots[sectionIndex]?.cardId !== id
+          ? match : Math.min(sectionIndex, count() - 1);
+        inspectorMode(true);
       }
       dialog.showModal();
       redraw();

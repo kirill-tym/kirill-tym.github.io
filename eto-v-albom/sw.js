@@ -1,15 +1,15 @@
 "use strict";
 
 const RELEASE = {
-  "id": "193b14419f95735f128640fa",
+  "id": "738f5d5e899f80a77a5ca4f0",
   "files": {
     "album-core.js": "62f41625e4117f2f04fec9e8f22f070fd1109f9e80c331fa33dfc074a9aa437c",
     "album.webmanifest": "8df2370900379e962bbcd45961b8130c0a7f44a0ef21d9c38d72a140fde4a744",
-    "app.js": "e7426836ab54c379025ece09811b2227d01d2578789046a2ecfc1727010162d4",
+    "app.js": "fdd663ac44d26907fbf663d86ef0465c05a4be44aa5be2237888d20ee673d1a3",
     "apple-touch-icon.png": "0dd3fb89869766fa9d7e9c3550fe1087c2080c72c6768bad68adf12df267029f",
     "brand.svg": "23a2432d6bfba7b66e0d2fe0b141812e97f09f03828ae38c784e8339d5895eab",
     "collage-editor.js": "9cb2673bc3902da7ed3a0c0bc45650c0a788677244eab20bf8201df33cecd566",
-    "decor.js": "18e6d49d391e25d246dd65a125d40bba2b1a77f45b79ddd5e309117eb794dda5",
+    "decor.js": "20c4419e0d0462e07387819eb15269828cececdd7cc2a1ce70fe23eb9d6caaf0",
     "demo/coffee-thumb.jpg": "8ccef49e5ab80110a3e16c50ba1bf4af284ffc5e2ed4da3e018c1f5d29debacb",
     "demo/coffee-v2-thumb.jpg": "2fb8d14feb908b82503ba827ad9898a69d8f96a87d110f4f6018be4a2a87497d",
     "demo/coffee-v2.jpg": "69227d9555afc92f789df4d6e042539b3491059328f26fd2515e8b8a002f7c6e",
@@ -44,7 +44,7 @@ const RELEASE = {
     "grain.svg": "dd6d580d0728283b4bee8804becf4acc18dcd2bace3487f55790674ec909bd10",
     "icon-large.png": "8c83f6d1cd33ee3eb8e5b1b898feddf54252f9c2e841666a5467e5bfcb466e59",
     "icon.png": "7e1ecdfdbce8867add0c1ea282d741c913f8f686f8345d80787fd6d93dfebb30",
-    "index.html": "d846aefdb290126f39543fb1de39e1166de649df4ea6d0d51cc8823178086027",
+    "index.html": "c449b434f04eec999b4acd7e493772caeec6d3f9670b7ea27645533e0adf7676",
     "keepsakes/balloon.webp": "834c178f8ee7e3c3bdb8809a17087c53c448cf61cce550c588a9feb08c3ffcf2",
     "keepsakes/chamomile.webp": "395d4746fcc47f6156e1ed06c4ab909209a7a6f8362e1541445c4a45b103dc96",
     "keepsakes/coast.webp": "4480a599c3909d9291e77fda793b666a86f1b96d6f07182230be080fb2912168",
@@ -55,6 +55,7 @@ const RELEASE = {
     "keepsakes/plane.svg": "54dc27bab6f6d9fbaa71c90addd9bc7dc7dcc2a08ce6f56b86098bfd020e2a5a",
     "keepsakes/poppies.webp": "11a22a6cec1aade8b9efc3f012fcf8b03624c59fa84060f980f0b73511638d0b",
     "keepsakes/rays.svg": "a76386676dc4cfa1dce24b2ad0b9a065838cf9e4b0609423741d94b9ad63440c",
+    "keepsakes/seasons.webp": "69db57f15885c2592ccb827ed412ab4889e6733756a028c8b219a689d53fefd2",
     "keepsakes/underline.svg": "4fe74dc18f3ea3726ee57ca5ea34f031e71a862a2fc2a5fd420201dee04bdbea",
     "photo-lab.css": "f46f2bcc67fb7f14b83894a3f1bcfabd4c461097f99ad2f945434c674b7561b9",
     "photo-lab.js": "9d0b0a59c11993ccd88cc764b3f41c0785fc8f20d93052babdc77bf55942b101",
@@ -70,6 +71,8 @@ const RELEASE = {
     "studio.css": "56e47bdfbfd6d5ab7c35a462cbc1de6a3517682fff789f527e803698626588f5",
     "studio.js": "f4678ebce6d8bb83dbf07c4084f4fdf789be544e8b56e22d653df5bc082eb230",
     "styles.css": "56eb51f1a2cbcc1d71e62932ad570dc3a67ec546116636aefc0733322a0a9254",
+    "themes.css": "b1aa12bea3d6c2c0dee2206bc4a8d39370a9cf1f9ad364f0f381ebeefc2d17c5",
+    "themes.js": "54c8d342ba3b58b51348af78bbec528d38e841c570f4e7802cf9c894ba4fb30f",
     "updates.js": "2b234c2b3169e08d8bc10db1f0674cd15484c94f7064ebf68003c5fd8e04e36a",
     "vendor/facefinder.bin": "d8014993e7298c7b1865d1f8b855d6dbf4ec5c808bf879e2091ab6837abf90cd",
     "vendor/pico.min.js": "2cada9500d80f36d72646173f0063f12b5ff50d0a40876418048d5af47a41456"

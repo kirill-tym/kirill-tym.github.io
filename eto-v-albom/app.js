@@ -30,6 +30,8 @@ let previewGeometry = null;
 let previewReady = Promise.resolve();
 let displayedPhoto = null;
 let sheetAnimation;
+let newlyAdded = null;
+let sheetDirection = 1;
 let drag = null;
 let preparedPrintFile = null;
 
@@ -193,6 +195,7 @@ function pruneDrafts() {
 
 async function addCards(cards, editor = null) {
   await writeCards(cards, "add");
+  newlyAdded = cards[0]?.id;
   state.cards.push(...cards);
   sortCards();
   if (cards[0]) {
@@ -412,6 +415,7 @@ function stepPhoto(step) {
   const cards = inView();
   const index = cards.findIndex(card => card.id === state.selected);
   if (cards.length > 1 && index >= 0 && state.settings.layout !== "custom") {
+    sheetDirection = step;
     useCard(cards[(index + step + cards.length) % cards.length].id);
   }
 }
@@ -561,14 +565,12 @@ async function paintPreview() {
     if (revision !== previewTick) return;
     previewGeometry = Album.drawPage(preview, cards, images, settings);
     const primaryId = pageCards[0].id;
-    if (displayedPhoto && displayedPhoto !== primaryId && !drag &&
-        window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    if ((displayedPhoto || newlyAdded) && displayedPhoto !== primaryId && !drag) {
       sheetAnimation?.cancel();
-      sheetAnimation = byId("paper").animate?.([
-        { opacity: .5, transform: "translateY(5px) rotate(-.6deg)" },
-        { opacity: 1, transform: "none" }
-      ], { duration: 180, easing: "ease-out" });
+      sheetAnimation = AlbumTheme.turn(byId("paper"), newlyAdded === primaryId, sheetDirection);
     }
+    newlyAdded = null;
+    sheetDirection = 1;
     displayedPhoto = primaryId;
     const { landscape, widthMM, heightMM, primary } = previewGeometry;
     PhotoLab.indicate(primary);

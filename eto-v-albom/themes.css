@@ -1,0 +1,141 @@
+/* Screen-only, and deliberately independent of the stock colour in a print. */
+#appearance { margin:8px 0 }
+#appearance svg:first-child { color:var(--blue,var(--accent-dark)) }
+#appearance > svg:last-child { width:17px; height:17px }
+.theme-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 10px; margin:18px 0 }
+.season-choice { padding:4px 4px 8px; border:1px solid var(--line); border-radius:14px; display:grid; gap:7px; font-size:13px; font-weight:690; background:var(--card) }
+.season-choice[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); color:var(--accent-dark); background:var(--tint) }
+.season-sample { display:block; height:80px; position:relative; border-radius:10px; background-color:var(--preview-stock,#dceaf0); overflow:hidden; background-image:linear-gradient(90deg,#59748521 1px,transparent 1px),linear-gradient(#59748521 1px,transparent 1px); background-size:12px 12px }
+.season-sample::before,.season-sample::after { position:absolute; content:""; background-position:center; background-size:contain; background-repeat:no-repeat; filter:drop-shadow(1px 2px 1px #3e292130) }
+.season-sample::before { width:55%; height:90%; bottom:5%; left:0; transform:rotate(-9deg); background-image:var(--sample-sprig,url(keepsakes/chamomile.webp)) }
+.season-sample::after { width:46%; height:75%; top:12%; right:8%; transform:rotate(8deg); background-image:var(--sample-art,url(keepsakes/letter.webp)) }
+[data-look=winter] { --preview-stock:#d2e5e3 }
+[data-look=autumn] { --preview-stock:#f5ddbb }
+[data-look=summer] { --preview-stock:#cce7eb; --sample-art:url(keepsakes/coast.webp); --sample-sprig:url(keepsakes/poppies.webp) }
+[data-look=spring] { --preview-stock:#f1e2ee; --sample-art:url(keepsakes/balloon.webp); --sample-sprig:url(keepsakes/lavender.webp) }
+[data-look=vintage] { --preview-stock:#edd9b9; --sample-art:url(keepsakes/coast.webp); --sample-sprig:url(keepsakes/chamomile.webp) }
+[data-look=vintage] .season-sample { filter:sepia(.5) }
+[data-look=winter] .season-sample::before,[data-look=autumn] .season-sample::before { background-image:url(keepsakes/seasons.webp); background-size:200% auto; aspect-ratio:1; height:auto; top:50%; transform:translateY(-50%) rotate(-16deg); width:66%; left:-7% }
+[data-look=winter] .season-sample::after,[data-look=autumn] .season-sample::after { background-image:url(keepsakes/seasons.webp); background-size:200% auto; aspect-ratio:1; height:auto; top:50%; transform:translateY(-50%) rotate(9deg); width:64%; right:-4% }
+[data-look=winter] .season-sample::before { background-position:0% 0% }
+[data-look=winter] .season-sample::after { background-position:100% 0% }
+[data-look=autumn] .season-sample::before { background-position:0% 100% }
+[data-look=autumn] .season-sample::after { background-position:100% 100% }
+#theme-done { width:100%; margin-top:10px }
+@media(max-width:370px),(max-height:630px) {
+  .season-sample { height:66px }
+  .theme-choices { gap:8px }
+  .season-choice { font-size:12px }
+}
+
+/* Each stock illustration is outside the paper. A theme never changes the print palette. */
+:root[data-decor=on][data-season=winter] {
+  --bg:#fbf9f2; --ink:#223e3c; --blue:#235460; --accent:#bc3d32; --accent-dark:#a23523; --red-pencil:#c2352a;
+  --airmail:repeating-linear-gradient(-45deg,#b83a35 0 8px,#fff1d7 8px 13px,#376251 13px 21px,#fff1d7 21px 27px);
+  --season-mat:#d8e7e4; --week-grid:#3a736521; --art-row:0%; --tape:repeating-linear-gradient(-49deg,#b73c32c0 0 8px,#ffe8c7cf 8px 13px,#365948be 13px 21px,#fae0c1d9 21px 27px);
+}
+:root[data-decor=on][data-season=autumn] {
+  --bg:#fcf6ea; --ink:#4a3028; --blue:#824c2d; --accent:#af4221; --accent-dark:#9f371a; --red-pencil:#ae4321;
+  --airmail:repeating-linear-gradient(-43deg,#b1572c 0 9px,#fcf0d8 9px 15px,#647358 15px 22px,#fcf0d8 22px 28px);
+  --season-mat:#f3dfbf; --week-grid:#8c501822; --art-row:100%; --tape:repeating-linear-gradient(90deg,#864a263d 0 7px,transparent 7px 14px),repeating-linear-gradient(0deg,#ab552855 0 7px,transparent 7px 14px),#f6bc6bcf;
+}
+:root[data-decor=on][data-season=spring] {
+  --ink:#403452; --blue:#70567f; --accent:#b44565; --accent-dark:#962e56; --red-pencil:#c3476b;
+  --season-mat:#f0e3ee; --week-grid:#8758851a;
+  --season-stamp:url("keepsakes/balloon.webp"); --season-flower:url("keepsakes/lavender.webp");
+  --tape:radial-gradient(ellipse,#fff9efe3 22%,transparent 24%) 0 0/12px 12px,#b675a5c7;
+}
+:root[data-decor=on][data-season=summer] {
+  --ink:#153d49; --blue:#146476; --accent:#bd4423; --accent-dark:#a9391c; --red-pencil:#cb4626;
+  --season-mat:#cee8eb; --week-grid:#11718320;
+  --season-stamp:url("keepsakes/coast.webp"); --season-flower:url("keepsakes/poppies.webp");
+  --tape:repeating-linear-gradient(-43deg,#348990b0 0 6px,#ffefc4c7 6px 13px,#fff4d1d4 13px 18px);
+}
+:root[data-decor=on][data-season=vintage] {
+  --ink:#463629; --blue:#71502e; --accent:#91432b; --accent-dark:#85391c; --red-pencil:#91402b;
+  --season-mat:#e9d8b8; --week-grid:#88622622;
+  --season-stamp:url("keepsakes/coast.webp"); --season-flower:url("keepsakes/chamomile.webp");
+  --tape:linear-gradient(90deg,#d5ba87bb,#e7ce9dcd 58%,#c5a36bb8),url(grain.svg);
+}
+:root[data-decor=on][data-season]:not([data-season=original]) :is(.workspace,.collage-dialog,.proof-dialog,.format-dialog) {
+  --paper-blue:var(--season-mat);
+  --postage-art:var(--season-stamp); --pressed-flower:var(--season-flower);
+  --squares:linear-gradient(90deg,var(--week-grid) 1px,transparent 1px),linear-gradient(var(--week-grid) 1px,transparent 1px);
+}
+:root[data-decor=on][data-season]:not([data-season=original]) .brand { color:var(--ink) }
+:root[data-decor=on][data-season]:not([data-season=original]) :is(.workspace,.collage-dialog) .tape { background:var(--tape) }
+:root[data-decor=on][data-season]:not([data-season=original]) .memory-button { background:var(--season-mat); border-color:var(--line) }
+:root[data-decor=on]:is([data-season=winter],[data-season=autumn]) :is(.postage,.herbarium)::before {
+  background-image:url("keepsakes/seasons.webp"); background-size:200% 200%; background-repeat:no-repeat;
+  inset:auto; aspect-ratio:1; left:50%; top:50%; height:auto; transform:translate(-50%,-50%);
+}
+:root[data-decor=on]:is([data-season=winter],[data-season=autumn]) .postage::before { width:139%; background-position:100% var(--art-row) }
+:root[data-decor=on]:is([data-season=winter],[data-season=autumn]) .herbarium::before { width:143%; background-position:0 var(--art-row) }
+:root[data-decor=on][data-season=autumn] .herbarium::before { width:119%; transform:translate(-50%,-50%) rotate(12deg) }
+:root[data-decor=on][data-season=vintage] :is(.keepsakes,.collage-keepsakes,.tape,.brand img) { filter:sepia(.58) saturate(.82) }
+:root[data-decor=on][data-season=winter] .mat::after { background-image:radial-gradient(circle,#fff9e6 0 1.7px,transparent 2.1px),radial-gradient(circle,#fff 0 1px,transparent 1.7px),url(grain.svg); background-size:89px 96px,59px 64px,auto; mix-blend-mode:soft-light; opacity:.77 }
+
+/* Warm dark surfaces. Never filter the source pixels, paper, proof, colour swatches or the real QR. */
+:root[data-night=yes] {
+  color-scheme:dark;
+  --bg:#211e1c; --card:#2c2825; --ink:#faefe1; --muted:#c8bcb0; --line:#514740; --accent:#ef956f;
+  --accent-dark:#ffad89; --tint:#4b3228; --soft:#3a332e; --blue:#b9d4dc; --red-pencil:#f39d79;
+  --airmail:repeating-linear-gradient(45deg,#b46648 0 8px,#ffdfad 8px 13px,#6e98a0 13px 21px,#ffdfad 21px 27px);
+}
+:root[data-night=yes][data-decor] { --bg:#211e1c; --ink:#faefe1; --blue:#b9d4dc; --accent:#ef956f; --accent-dark:#ffad89; --red-pencil:#f39d79 }
+:root[data-night=yes] body.editor-page { background:var(--bg); color:var(--ink) }
+:root[data-night=yes] .dialog { background:var(--card); color:var(--ink); box-shadow:0 20px 63px #0006 }
+:root[data-night=yes] .dialog::backdrop { background:#0c090897 }
+:root[data-night=yes] .brand, :root[data-night=yes] .step, :root[data-night=yes] .menu-item, :root[data-night=yes] #more-photo,
+:root[data-night=yes] :is(.date-field,.form-note,.printer-note,.storage,.decor-setting small,.caption-block .field-label,.sheet-notes,.mobile-tools button,.collage-stage-note) { color:var(--ink) }
+:root[data-night=yes] :is(.text-button.danger,.menu-item.danger,.danger,.button.danger,.form-note[data-error=true]) { color:#ffad8b }
+:root[data-night=yes] :is(.button.dark,.button.primary,.button.dark:hover,.button.primary:hover) { background:#ed966f; color:#31170f; box-shadow:none }
+:root[data-night=yes] :is(.button.dark:hover,.button.primary:hover) { background:#ffb58d }
+:root[data-night=yes] :is(.button.secondary,.mobile-more,.crop-tools,.step,.decor-setting,.layout-option,.collage-template,.collage-tabs button,.collage-quick button),:root[data-night=yes] #more-photo { color:var(--ink); background:var(--soft); border-color:var(--line); box-shadow:none }
+:root[data-night=yes] .sheet-actions .icon-button, :root[data-night=yes] .sheet-size { color:#fff2de }
+:root[data-night=yes] .sheet-actions .icon-button:hover, :root[data-night=yes] .sheet-size:has(select:enabled):hover { background:#fff3 }
+:root[data-night=yes] :is(.layout-option,.collage-template,.collage-tabs button,.collage-counts button,.collage-slots button)[aria-pressed=true],
+:root[data-night=yes] :is(.decor-setting:has(input:checked),#collage-auto,.mobile-tools button[aria-expanded=true]) {
+  background:var(--tint); color:var(--accent-dark); border-color:var(--accent); box-shadow:none
+}
+:root[data-night=yes] :is(.layout-option,.collage-template,.collage-counts button,.collage-slots button,.button.secondary,.menu-item):hover { background:#493d36; color:var(--ink); border-color:#af9080 }
+:root[data-night=yes] :is(input:not([type=range],[type=color],[type=checkbox]),select,textarea,#caption,#album-query,#picker-query,#memory-link,#gift-copy) { color:var(--ink); border-color:var(--line); background-color:var(--bg) }
+:root[data-night=yes] .collage-workbench select { background-image:none; appearance:auto }
+:root[data-night=yes] :is(input,textarea)::placeholder { color:#b6a89c; opacity:1 }
+:root[data-night=yes] :is(#delete-confirm,#revoke-confirm,.sheet-notes,.storage,.dialog-head .icon-button,.revealed,.collage-stage,.collage-tabs,#collage-swap-hint) { background:var(--soft); color:var(--muted) }
+:root[data-night=yes] :is(.photo-tag,.collage-hitboxes button[aria-pressed=true] span,.pick-panel [data-order]:not([data-order=""])::after) { background:#943f25; color:white }
+:root[data-night=yes] #gallery-add { color:var(--muted); border-color:#89786d; background:var(--soft) }
+:root[data-night=yes] #studio-home .print-kind { background:#38312c }
+:root[data-night=yes] #studio-home .print-kind[data-print=series] { background:#244151 }
+:root[data-night=yes] .theme-status { color:var(--muted) }
+:root[data-night=yes] .memory-button, :root[data-night=yes] .memory-button:hover { color:#f9efe0; background:#354144; border-color:#576567 }
+:root[data-night=yes] :is(.memory-button small,.memory-button .chevron) { color:#ccdee2 }
+:root[data-night=yes] .toast { background:#fcf1dd; color:#392a22 }
+:root[data-night=yes] .switch:not(:checked) { background:#70655d }
+:root[data-night=yes] .switch:checked::before { background:#351d13 }
+:root[data-night=yes] .pencil-note { color:#f4daba }
+:root[data-night=yes] .flight { filter:brightness(1.65) }
+:root[data-night=yes] .postage::after { filter:invert(1) sepia(.45) brightness(1.4) }
+:root[data-night=yes] .swatch { color:#382c26 }
+:root[data-night=yes] .swatch[aria-pressed=true]::after { border-color:#382c26 }
+:root[data-night=yes][data-decor] :is(.mat,.collage-mat,.proof-view,.format-stage) {
+  --paper-light:linear-gradient(131deg,#ffcf9020 5%,transparent 67%,#0002);
+  --squares:linear-gradient(90deg,#ffdaba10 1px,transparent 1px),linear-gradient(#ffdaba10 1px,transparent 1px);
+  --paper-blue:#463a32; background-color:var(--paper-blue)
+}
+:root[data-night=yes][data-decor=on]:is([data-season=winter],[data-season=summer]) :is(.mat,.collage-mat,.proof-view,.format-stage) { --paper-blue:#2d4145 }
+:root[data-night=yes][data-decor=on][data-season=spring] :is(.mat,.collage-mat,.proof-view,.format-stage) { --paper-blue:#463845 }
+:root[data-night=yes][data-decor=off] :is(.mat,.collage-mat,.proof-view,.format-stage) { background:#403730 }
+:root[data-night=yes] .mat::before { opacity:.32 }
+:root[data-night=yes] .mat::after { opacity:.18 }
+:root[data-night=yes] .topbar::after,:root[data-night=yes] #palette::before,:root[data-night=yes] .mobile-tools::before { background:var(--line) }
+:root[data-night=yes] .collage-diagram { color:#284052 }
+:root[data-night=yes] #photo-lab.cropped::after { background:var(--accent); box-shadow:0 0 0 1.5px #4a3931 }
+:root[data-night=yes][data-decor=on][data-season] .memory-button { background:#354144; color:var(--ink) }
+@media(max-width:780px) {
+  :root[data-night=yes] :is(.mobile-panel-head,.tool-panels,.collage-tabs) { background:var(--card) }
+  :root[data-night=yes] .mobile-tools button[aria-pressed] { color:var(--ink) }
+}
+@media(prefers-reduced-motion:reduce) {
+  .atelier * { transition:none!important; animation:none!important }
+}

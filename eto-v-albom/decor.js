@@ -3,7 +3,7 @@
 // Apply the device's preference before the editor or a QR card is painted.
 // It is independent of the document, the print renderer and album backups.
 (() => {
-  const key = "eto-v-albom:decor";
+  const key = (document.documentElement.dataset.edition === "public" ? "eto-v-albom-public" : "eto-v-albom") + ":decor";
   const sheet = document.getElementById("decor-styles");
   const theme = document.querySelector('meta[name="theme-color"]');
   const decoratedColor = theme.content;
@@ -16,7 +16,7 @@
     enabled = value;
     document.documentElement.dataset.decor = enabled ? "on" : "off";
     sheet.media = enabled ? "screen" : "not all";
-    theme.content = enabled ? decoratedColor : "#fcfbf8";
+    theme.content = document.documentElement.dataset.night === "yes" ? "#211e1c" : enabled ? decoratedColor : "#fcfbf8";
     if (control) control.checked = enabled;
     if (status) status.textContent = temporary
       ? "Браузер не сохранил выбор. Он действует до перезагрузки страницы."

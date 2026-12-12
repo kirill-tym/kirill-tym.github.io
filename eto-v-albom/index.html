@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="2.6.0">
+  <meta name="album-version" content="2.7.0">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -20,6 +20,8 @@
   <link rel="stylesheet" href="studio.css" media="screen">
   <link rel="stylesheet" href="print-studio.css" media="screen">
   <link rel="stylesheet" href="photo-lab.css" media="screen">
+  <link rel="stylesheet" href="themes.css" media="screen">
+  <script src="themes.js"></script>
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
   <script defer src="drive-settings.js"></script>
@@ -611,6 +613,7 @@
       <input class="switch" id="show-decor" type="checkbox" role="switch" aria-labelledby="decor-title" aria-describedby="decor-hint" checked>
     </label>
     <p id="decor-status" class="form-note" role="status"></p>
+    <button type="button" class="menu-item" id="appearance" aria-haspopup="dialog"><svg><use href="#i-palette"/></svg><span>Темы и анимация<small id="appearance-now"></small></span><svg><use href="#i-arrow"/></svg></button>
     <div class="storage"><svg><use href="#i-lock"/></svg><p id="local-status">Альбом хранится в этом браузере. Перед очисткой данных или сменой телефона сохрани копию.</p></div>
     <div class="menu-actions">
       <button class="menu-item" type="button" id="paper-inventory"><svg><use href="#i-paper"/></svg><span>Запас фотобумаги</span></button>

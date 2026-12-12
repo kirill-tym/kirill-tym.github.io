@@ -554,7 +554,11 @@ audio { width: 100%; height: 44px; display: block; }
 }
 .collage-hitboxes button:focus-visible { outline: 2px dashed #fff4d8; outline-offset: -6px; }
 .collage-hitboxes button[aria-pressed="true"] {
-  border-color: var(--accent-dark); box-shadow: inset 0 0 0 2px #fff1dc, inset 0 0 0 4px var(--accent-dark);
+  z-index: 1; border-color: transparent;
+  box-shadow: 0 0 0 1px #fff, 0 0 0 3px var(--accent-dark), 0 0 0 4px #fff;
+}
+.collage-paper.edge .collage-hitboxes button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent-dark), 0 0 0 1px var(--accent-dark), 0 0 0 2px #fff;
 }
 .collage-hitboxes button span {
   display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 4px;

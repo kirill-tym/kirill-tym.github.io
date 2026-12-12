@@ -12,6 +12,7 @@ const CollageEditor = (() => {
   }
 
   function bindPalette(container, change) {
+    const surface = container.closest(".workspace, .collage-dialog");
     const presets = [...container.querySelectorAll("[data-paper]")];
     const picker = container.querySelector('input[type="color"]');
     container.addEventListener("click", event => {
@@ -21,7 +22,12 @@ const CollageEditor = (() => {
     picker.addEventListener("input", () => change(picker.value));
 
     return paper => {
-      for (const button of presets) button.setAttribute("aria-pressed", button.dataset.paper === paper);
+      // A change of section must not invalidate the paper theme of the whole dialog.
+      if (surface && surface.dataset.stock !== paper) surface.dataset.stock = paper;
+      for (const button of presets) {
+        const pressed = String(button.dataset.paper === paper);
+        if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+      }
       const custom = paper.startsWith("#");
       picker.classList.toggle("is-custom", custom);
       if (custom && picker.value !== paper) picker.value = paper;
@@ -274,7 +280,7 @@ const CollageEditor = (() => {
     }
 
     function showZoom() {
-      zoomValue.value = Math.round(Number(zoom.value) * 100) + "%";
+      reflect(zoomValue, "value", Math.round(Number(zoom.value) * 100) + "%");
       zoom.style.setProperty("--value", (zoom.value - 1) / 1.5 * 100 + "%");
     }
 
@@ -321,28 +327,34 @@ const CollageEditor = (() => {
       });
     }
 
+    function reflect(control, property, value) {
+      if (control[property] !== value) control[property] = value;
+    }
+
     function renderInspector() {
       const selected = slot();
       const card = album.get(selected.cardId);
-      byId("collage-slot-title").textContent = "Секция " + (activeSlot + 1);
-      byId("collage-tab-title").textContent = byId("collage-slot-title").textContent;
+      const title = "Секция " + (activeSlot + 1);
+      reflect(byId("collage-slot-title"), "textContent", title);
+      reflect(byId("collage-tab-title"), "textContent", title);
       renderPhotos(card);
-      swap.hidden = fitAll.hidden = count() < 2;
-      match.disabled = !activeSlots().some(item => item.cardId);
-      fitAll.textContent = activeSlots().every(item => item.fit === "contain") ? "Заполнить все" : "Вписать все";
-      byId("collage-empty").hidden = !card;
-      byId("collage-photo-options").hidden = !card;
-      fit.value = selected.fit;
-      byId("collage-zoom-control").hidden = !card || selected.fit !== "cover";
-      zoom.value = selected.zoom ?? card?.zoom ?? 1;
+      reflect(swap, "hidden", count() < 2);
+      reflect(fitAll, "hidden", count() < 2);
+      reflect(match, "disabled", !activeSlots().some(item => item.cardId));
+      reflect(fitAll, "textContent", activeSlots().every(item => item.fit === "contain") ? "Заполнить все" : "Вписать все");
+      reflect(byId("collage-empty"), "hidden", !card);
+      reflect(byId("collage-photo-options"), "hidden", !card);
+      reflect(fit, "value", selected.fit);
+      reflect(byId("collage-zoom-control"), "hidden", !card || selected.fit !== "cover");
+      reflect(zoom, "value", String(selected.zoom ?? card?.zoom ?? 1));
       showZoom();
-      captionEnabled.checked = selected.showCaption;
-      caption.value = selected.caption ?? card?.caption ?? "";
-      caption.hidden = !selected.showCaption;
-      dateEnabled.checked = selected.showDate;
-      byId("collage-timestamp-fields").hidden = !selected.showDate;
-      date.value = selected.date ?? card?.date ?? "";
-      time.value = selected.time ?? card?.time ?? "";
+      reflect(captionEnabled, "checked", selected.showCaption);
+      reflect(caption, "value", selected.caption ?? card?.caption ?? "");
+      reflect(caption, "hidden", !selected.showCaption);
+      reflect(dateEnabled, "checked", selected.showDate);
+      reflect(byId("collage-timestamp-fields"), "hidden", !selected.showDate);
+      reflect(date, "value", selected.date ?? card?.date ?? "");
+      reflect(time, "value", selected.time ?? card?.time ?? "");
       syncSelection();
       showCaptionNote();
     }

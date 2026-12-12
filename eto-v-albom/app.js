@@ -221,14 +221,17 @@ function thumb(card) {
 
 function sourceImage(card) {
   const key = card.id;
-  if (!imageCache.has(key)) {
-    imageCache.set(key, Album.imageFrom(card.image || card.src).catch(error => {
-      imageCache.delete(key);
+  let source = imageCache.get(key);
+  if (source) imageCache.delete(key);
+  else {
+    source = Album.imageFrom(card.image || card.src).catch(error => {
+      if (imageCache.get(key) === source) imageCache.delete(key);
       throw error;
-    }));
-    if (imageCache.size > 9) imageCache.delete(imageCache.keys().next().value);
+    });
   }
-  return imageCache.get(key);
+  imageCache.set(key, source);
+  if (imageCache.size > 9) imageCache.delete(imageCache.keys().next().value);
+  return source;
 }
 
 function thumbElement(card) {
@@ -245,6 +248,52 @@ function textElement(tag, text, className = "") {
   if (className) element.className = className;
   element.textContent = text;
   return element;
+}
+
+// Preserve the image elements, keyboard focus and scroll position when browsing.
+// Store only metadata for the current strip. Cards and thumbnails stay in the album.
+let strip = [];
+const libraryTiles = new Map();
+const searchText = new WeakMap();
+
+function searchCards(cards, query) {
+  const words = query.toLowerCase().replaceAll("ё", "е").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return cards;
+  return cards.filter(card => {
+    let entry = searchText.get(card);
+    if (!entry || entry.caption !== card.caption || entry.name !== card.name || entry.date !== card.date) {
+      const description = [card.caption, card.name, card.date, Album.formatDate(card.date),
+        card.date.split("-").reverse().join(".")].join(" ").toLowerCase().replaceAll("ё", "е");
+      entry = { caption: card.caption, name: card.name, date: card.date, description };
+      searchText.set(card, entry);
+    }
+    return words.every(word => entry.description.includes(word));
+  });
+}
+
+function photoTile(card, detailed = true) {
+  const item = textElement("button", "", detailed ? "album-item" : "photo-item");
+  item.type = "button";
+  const title = titleFor(card);
+  const date = Album.formatDate(card.date);
+  item.title = title;
+  item.setAttribute("aria-label", [title, date].filter(Boolean).join(", "));
+  item.append(thumbElement(card));
+  if (linked(card) || (detailed && (hasMemory(card) || card.myMemory.trim()))) {
+    const changed = card.giftLink && card.giftChanged;
+    const label = changed ? "QR с предыдущей версией" : linked(card) ? "Есть QR" : "Есть послание";
+    const tag = textElement("span", "", "photo-tag" + (changed ? " changed" : ""));
+    tag.append(useIcon(changed ? "attention" : linked(card) ? "qr" : "envelope"));
+    item.append(tag);
+    item.title += " · " + label;
+    item.setAttribute("aria-label", item.getAttribute("aria-label") + ", " + label);
+  }
+  if (detailed) {
+    const info = textElement("span", "", "photo-info");
+    info.append(textElement("strong", title), textElement("small", date || "Без даты"));
+    item.append(info);
+  }
+  return item;
 }
 
 function renderGallery(libraryOnly = false) {
@@ -273,27 +322,9 @@ function renderGallery(libraryOnly = false) {
   const selected = new Set(custom ? activePage().filter(Boolean).map(item => item.id) : [state.selected]);
 
   const makeItem = (card, detailed) => {
-    const item = textElement("button", "", detailed ? "album-item" : "photo-item");
-    item.type = "button";
+    const item = photoTile(card, detailed);
     item.dataset.id = card.id;
     item.setAttribute("aria-current", String(selected.has(card.id)));
-    item.title = titleFor(card);
-    item.setAttribute("aria-label", [titleFor(card), Album.formatDate(card.date)].filter(Boolean).join(", "));
-    item.append(thumbElement(card));
-    if (linked(card) || (detailed && (hasMemory(card) || card.myMemory.trim()))) {
-      const changed = card.giftLink && card.giftChanged;
-      const label = changed ? "QR с предыдущей версией" : linked(card) ? "Есть QR" : "Есть послание";
-      const tag = textElement("span", "", "photo-tag" + (changed ? " changed" : ""));
-      tag.append(useIcon(changed ? "attention" : linked(card) ? "qr" : "envelope"));
-      item.append(tag);
-      item.title += " · " + label;
-      item.setAttribute("aria-label", item.getAttribute("aria-label") + ", " + label);
-    }
-    if (detailed) {
-      const info = textElement("span", "", "photo-info");
-      info.append(textElement("strong", titleFor(card)), textElement("small", Album.formatDate(card.date) || "Без даты"));
-      item.append(info);
-    }
     item.addEventListener("click", () => {
       if (detailed) {
         state.examples = Boolean(card.demo && hasPhotos());
@@ -305,12 +336,36 @@ function renderGallery(libraryOnly = false) {
     return item;
   };
   if (libraryOnly !== true) {
-    const oldPosition = film.scrollLeft;
-    const buttons = visible.map(card => makeItem(card, false));
-    list.replaceChildren(...buttons);
-    film.scrollLeft = oldPosition;
-    if (focusedId) buttons.find(item => item.dataset.id === focusedId)?.focus({ preventScroll: true });
-    const first = buttons.find(item => item.getAttribute("aria-current") === "true");
+    const sameOrder = visible.length === strip.length && visible.every((card, i) => strip[i].card === card);
+    const previous = sameOrder ? null : new Map(strip.map(entry => [entry.card, entry]));
+    let first = null;
+    function syncItem(card, i) {
+      let entry = sameOrder ? strip[i] : previous.get(card);
+      const active = selected.has(card.id);
+      const link = linked(card);
+      const stale = Boolean(card.giftLink && card.giftChanged);
+      if (!entry || entry.caption !== card.caption || entry.date !== card.date ||
+          entry.name !== card.name || entry.link !== link || entry.stale !== stale) {
+        const button = makeItem(card, false);
+        if (sameOrder) {
+          entry.button.replaceWith(button);
+          if (focusedId === card.id) button.focus({ preventScroll: true });
+        }
+        entry = { card, button, active, caption: card.caption, name: card.name, date: card.date, link, stale };
+      } else if (entry.active !== active) {
+        entry.active = active;
+        entry.button.setAttribute("aria-current", active);
+      }
+      if (active && !first) first = entry.button;
+      return entry;
+    }
+    strip = visible.map(syncItem);
+    if (!sameOrder) {
+      const oldPosition = film.scrollLeft;
+      list.replaceChildren(...strip.map(entry => entry.button));
+      film.scrollLeft = oldPosition;
+      if (focusedId) strip.find(entry => entry.card.id === focusedId)?.button.focus({ preventScroll: true });
+    }
     if (first) {
       const rect = first.getBoundingClientRect();
       const frame = film.getBoundingClientRect();
@@ -322,16 +377,14 @@ function renderGallery(libraryOnly = false) {
   const library = byId("album-photos");
   if (byId("album-dialog").open) {
     const search = byId("album-query");
+    if (libraryOnly !== true) libraryTiles.clear();
     search.hidden = collection.length < 9;
-    const words = search.hidden ? [] : search.value.toLowerCase().replaceAll("ё", "е").trim().split(/\s+/).filter(Boolean);
     const subset = collection.filter(card => card.printed === (filter === "printed"));
-    const items = subset.filter(card => {
-      if (!words.length) return true;
-      const description = [card.caption, card.name, card.date, Album.formatDate(card.date),
-        card.date.split("-").reverse().join(".")].join(" ").toLowerCase().replaceAll("ё", "е");
-      return words.every(word => description.includes(word));
-    }).map(card => makeItem(card, true));
-    if (!items.length) items.push(textElement("p", words.length && subset.length ?
+    const items = searchCards(subset, search.hidden ? "" : search.value).map(card => {
+      if (!libraryTiles.has(card)) libraryTiles.set(card, makeItem(card, true));
+      return libraryTiles.get(card);
+    });
+    if (!items.length) items.push(textElement("p", subset.length ?
       "Здесь таких фото нет. Попробуй другое слово или дату." : filter === "printed" ?
       "Здесь появятся напечатанные снимки." : "Нет снимков в очереди на печать.", "empty-list"));
     library.replaceChildren(...items);
@@ -1235,6 +1288,12 @@ byId("more-photo").onclick = byId("mobile-more").onclick = () => {
   byId("actions-dialog").showModal();
 };
 byId("album-query").oninput = () => renderGallery(true);
+byId("album-dialog").addEventListener("close", event => {
+  if (event.target.open) return;
+  libraryTiles.clear();
+  byId("album-photos").replaceChildren();
+  albumView = null;
+});
 byId("open-album").onclick = () => {
   albumView = { filter: state.filter, examples: state.examples };
   byId("album-query").value = "";
@@ -1770,7 +1829,7 @@ const collageEditor = CollageEditor.mount({
   getCards: catalog,
   getSelection: () => state.selected,
   getSettings: () => state.settings,
-  titleFor, thumbElement, notice,
+  titleFor, thumbElement, photoTile, searchCards, notice,
   getDraft: () => state.drafts[draftKey()],
   saveDraft,
   loadImage: sourceImage,

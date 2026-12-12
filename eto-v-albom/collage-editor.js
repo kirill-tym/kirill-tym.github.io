@@ -43,7 +43,7 @@ const CollageEditor = (() => {
     node.style.height = height * 100 + "%";
   }
 
-  function mount({ getCards, getSelection, getSettings, titleFor, thumbElement, loadImage,
+  function mount({ getCards, getSelection, getSettings, titleFor, thumbElement, photoTile, searchCards, loadImage,
     getDraft, saveDraft, notice, onApply, onAddPhotos }) {
     const dialog = byId("collage-dialog");
     const counts = byId("collage-counts");
@@ -66,8 +66,16 @@ const CollageEditor = (() => {
     const zoomValue = byId("collage-zoom-value");
     const status = byId("collage-status");
     const apply = byId("collage-apply");
+    const expand = byId("collage-expand");
     const undo = byId("collage-undo");
     const redo = byId("collage-redo");
+    const match = byId("collage-auto");
+    const swap = byId("collage-swap");
+    const fitAll = byId("collage-fit-all");
+    const picker = byId("collage-picker");
+    const query = byId("picker-query");
+    const choices = byId("picker-photos");
+    const picked = new Set();
     const history = [];
     const points = new Map();
     let initial;
@@ -75,41 +83,69 @@ const CollageEditor = (() => {
     let merged = "";
     let importing = false;
     let applied = false;
-    let thumbnailCards = [];
+    const photoButtons = new Map();
+    const album = new Map();
+    let markedPhotos = new Set();
     let draft = null;
     let activeSlot = 0;
     let revision = 0;
     let previewPending = false;
     let renderedPage = null;
     let previewImages = new Map();
+    let renderedImages = [];
+    let movingPhoto;
     let drag = null;
     let suppressClick = false;
+    let swapping = false;
 
     if (typeof ResizeObserver === "function") {
-      const paperSizer = new ResizeObserver(([{ contentRect }]) => {
-        if (contentRect.height > 0) paper.style.setProperty("--mat-height", contentRect.height + "px");
+      const mat = paper.parentElement;
+      const keepsakes = mat.querySelector(".collage-keepsakes");
+      const paperSizer = new ResizeObserver(entries => {
+        if (!dialog.open) return;
+        const bounds = entries.find(entry => entry.target === mat)?.contentRect;
+        if (bounds?.height) paper.style.setProperty("--mat-height", bounds.height + "px");
+        // Decor uses the larger free space beside or above the actual sheet.
+        // Only the absolutely positioned keepsakes depend on these properties.
+        const side = (mat.clientWidth - paper.offsetWidth) / 2;
+        const top = (mat.clientHeight - paper.offsetHeight) / 2;
+        keepsakes.classList.toggle("above", top > side);
+        keepsakes.classList.toggle("small", Math.max(side, top) < 71);
+        keepsakes.style.setProperty("--space", Math.floor(Math.max(side, top)) + "px");
       });
-      paperSizer.observe(paper.parentElement);
+      paperSizer.observe(mat);
+      paperSizer.observe(paper);
     }
 
     const template = () => Album.collageTemplate(draft.template);
     const slot = () => draft.slots[activeSlot];
     const count = () => template().cells.length;
     const activeSlots = () => draft.slots.slice(0, count());
+    const draftCards = () => activeSlots().map(item => album.get(item.cardId) || null);
     function inspectorMode(editing) {
       dialog.classList.toggle("editing-slot", editing);
       byId("show-layout").setAttribute("aria-pressed", String(!editing));
       byId("show-inspector").setAttribute("aria-pressed", String(editing));
       if (editing) byId("collage-inspector").scrollTop = 0;
     }
-    byId("show-layout").onclick = () => inspectorMode(false);
-    byId("show-inspector").onclick = () => inspectorMode(true);
+    byId("show-layout").onclick = () => { setSwapping(false); inspectorMode(false); };
+    byId("show-inspector").onclick = () => {
+      inspectorMode(true);
+      renderPhotos(album.get(slot().cardId));
+    };
 
     const syncPaper = bindPalette(byId("collage-palette"), paper => {
       draft.paper = Album.paperChoice(paper);
       syncPaper(draft.paper);
       queuePreview("paper");
     });
+
+    function freshSlot(card, showCaption) {
+      return {
+        cardId: card?.id || "", showCaption, caption: null, showDate: card?.showDate === true, date: null, time: null,
+        fit: "cover", zoom: null, cropX: null, cropY: null
+      };
+    }
 
     function fillSlots() {
       const cards = getCards();
@@ -119,12 +155,8 @@ const CollageEditor = (() => {
       const showCaption = draft.slots.length === 0 || draft.slots.some(item => item.showCaption);
       while (draft.slots.length < count()) {
         const next = candidates.find(card => !assigned.has(card.id));
-        const cardId = next?.id || "";
-        draft.slots.push({
-          cardId, showCaption, caption: null, showDate: next?.showDate === true, date: null, time: null,
-          fit: "cover", zoom: null, cropX: null, cropY: null
-        });
-        assigned.add(cardId);
+        draft.slots.push(freshSlot(next, showCaption));
+        assigned.add(next?.id);
       }
     }
 
@@ -166,6 +198,7 @@ const CollageEditor = (() => {
     }
 
     function redraw() {
+      setSwapping(false);
       renderedPage = null;
       orientation.value = draft.orientation;
       framing.value = draft.framed ? "frame" : "edge";
@@ -233,7 +266,8 @@ const CollageEditor = (() => {
       for (const container of [slots, hitboxes]) {
         for (const button of container.children) {
           const index = Number(button.dataset.slot);
-          button.setAttribute("aria-pressed", index === activeSlot);
+          const pressed = String(index === activeSlot);
+          if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
           if (container === hitboxes) button.classList.toggle("pannable", !!movablePhoto(index));
         }
       }
@@ -241,31 +275,46 @@ const CollageEditor = (() => {
 
     function showZoom() {
       zoomValue.value = Math.round(Number(zoom.value) * 100) + "%";
+      zoom.style.setProperty("--value", (zoom.value - 1) / 1.5 * 100 + "%");
     }
 
-    function renderPhotos(all, card) {
-      if (thumbnailCards.length !== all.length || all.some((item, index) => item !== thumbnailCards[index])) {
-        thumbnailCards = all;
-        photo.replaceChildren(...all.map(item => {
-          const button = makeButton("", titleFor(item));
-          button.dataset.photo = item.id;
-          button.title = titleFor(item);
-          button.append(thumbElement(item));
-          return button;
-        }));
-      }
+    // While the editor is modal its library only changes on import.
+    function indexPhotos() {
+      album.clear();
+      photoButtons.clear();
+      markedPhotos.clear();
+      photo.replaceChildren(...getCards().map(item => {
+        album.set(item.id, item);
+        const button = makeButton("", titleFor(item));
+        button.dataset.photo = item.id;
+        button.title = titleFor(item);
+        button.setAttribute("aria-pressed", "false");
+        button.append(thumbElement(item));
+        photoButtons.set(item.id, button);
+        return button;
+      }));
+    }
+
+    function renderPhotos(card) {
       const used = activeSlots().map(item => item.cardId);
-      for (const button of photo.children) {
-        const selected = button.dataset.photo === card?.id;
-        const index = used.indexOf(button.dataset.photo);
-        button.setAttribute("aria-pressed", selected);
-        if (index < 0) delete button.dataset.used;
-        else button.dataset.used = String(index + 1);
-        button.setAttribute("aria-label", button.title + (index < 0 ? "" : ", в секции " + (index + 1)));
+      const marked = new Set(used.filter(Boolean));
+      for (const id of new Set([...markedPhotos, ...marked])) {
+        const button = photoButtons.get(id);
+        if (!button) continue;
+        const pressed = String(id === card?.id);
+        if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+        const index = used.indexOf(id);
+        const number = index < 0 ? undefined : String(index + 1);
+        if (button.dataset.used !== number) {
+          if (number) button.dataset.used = number;
+          else delete button.dataset.used;
+          button.setAttribute("aria-label", button.title + (number ? ", в секции " + number : ""));
+        }
       }
-      const chosen = photo.querySelector('[aria-pressed="true"]');
+      markedPhotos = marked;
+      const chosen = photoButtons.get(card?.id);
       if (chosen) requestAnimationFrame(() => {
-        if (!chosen.isConnected || !photo.clientWidth) return;
+        if (!chosen.isConnected || chosen.getAttribute("aria-pressed") !== "true" || !photo.clientWidth) return;
         if (chosen.offsetLeft < photo.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > photo.scrollLeft + photo.clientWidth) {
           photo.scrollLeft = chosen.offsetLeft - (photo.clientWidth - chosen.offsetWidth) / 2;
         }
@@ -274,11 +323,13 @@ const CollageEditor = (() => {
 
     function renderInspector() {
       const selected = slot();
-      const all = getCards();
-      const card = all.find(item => item.id === selected.cardId);
+      const card = album.get(selected.cardId);
       byId("collage-slot-title").textContent = "Секция " + (activeSlot + 1);
-      byId("show-inspector").textContent = byId("collage-slot-title").textContent;
-      renderPhotos(all, card);
+      byId("collage-tab-title").textContent = byId("collage-slot-title").textContent;
+      renderPhotos(card);
+      swap.hidden = fitAll.hidden = count() < 2;
+      match.disabled = !activeSlots().some(item => item.cardId);
+      fitAll.textContent = activeSlots().every(item => item.fit === "contain") ? "Заполнить все" : "Вписать все";
       byId("collage-empty").hidden = !card;
       byId("collage-photo-options").hidden = !card;
       fit.value = selected.fit;
@@ -293,6 +344,13 @@ const CollageEditor = (() => {
       date.value = selected.date ?? card?.date ?? "";
       time.value = selected.time ?? card?.time ?? "";
       syncSelection();
+      showCaptionNote();
+    }
+
+    function showCaptionNote() {
+      const message = renderedPage?.sections[activeSlot]?.clipped ? "Подпись не помещается. Сократи текст или выбери другой макет." : "";
+      const note = byId("collage-caption-note");
+      if (note.textContent !== message) note.textContent = message;
     }
 
     function renderSlotButtons() {
@@ -319,10 +377,13 @@ const CollageEditor = (() => {
       syncSelection();
     }
 
-    function queuePreview(group = "") {
+    function queuePreview(group = "", photoIndex = null) {
+      setSwapping(false);
+      // A layout change or a second edited section always wins over a partial paint.
+      movingPhoto = movingPhoto === undefined || movingPhoto === photoIndex ? photoIndex : null;
       record(group);
       ++revision;
-      apply.disabled = true;
+      expand.disabled = apply.disabled = true;
       if (previewPending) return;
       previewPending = true;
       const schedule = document.hidden ? queueMicrotask : requestAnimationFrame;
@@ -335,17 +396,32 @@ const CollageEditor = (() => {
     async function paintPreview() {
       if (!draft) return;
       const stamp = revision;
-      const cards = cardsFor(draft, getCards());
-      const settings = { layout: "custom", collage: draft, paper: draft.paper };
       try {
+        const index = movingPhoto;
+        const frame = renderedPage?.sections[index]?.photo?.frame;
+        if (frame && renderedImages[index]) {
+          const section = draft.slots[index];
+          renderedPage.sections[index].photo = Album.drawCollagePhoto(canvas.getContext("2d"),
+            renderedImages[index], album.get(section.cardId), section, frame, Album.paperColor(draft.paper));
+          movingPhoto = undefined;
+          hitboxes.children[index].classList.toggle("pannable", !!movablePhoto(index));
+          expand.disabled = apply.disabled = importing;
+          return;
+        }
+        const cards = draftCards();
+        const settings = { layout: "custom", collage: draft, paper: draft.paper };
         const sources = new Map();
         for (const card of new Set(cards.filter(Boolean))) sources.set(card, previewImages.get(card) || loadImage(card));
         previewImages = sources;
         const images = await Promise.all(cards.map(card => sources.get(card) || null));
         if (stamp !== revision || !draft) return;
         const size = Album.drawPage(canvas, cards, images, settings);
+        movingPhoto = undefined;
+        renderedImages = images;
         renderedPage = size;
         paper.classList.toggle("landscape", size.landscape);
+        paper.classList.toggle("edge", !draft.framed);
+        showCaptionNote();
         byId("collage-paper-size").textContent = size.widthMM + " × " + size.heightMM + " мм";
         for (const icon of templates.querySelectorAll(".collage-diagram")) {
           icon.classList.toggle("landscape", size.landscape);
@@ -361,11 +437,15 @@ const CollageEditor = (() => {
         });
         syncSelection();
         const assigned = cards.filter(Boolean).length;
-        byId("collage-sheet-summary").textContent = sectionLabel(count()) + " · фото " + assigned + " из " + count();
-        apply.disabled = importing || assigned === 0;
+        const summary = byId("collage-sheet-summary");
+        const label = sectionLabel(count()) + " · фото " + assigned + " из " + count();
+        if (summary.textContent !== label) summary.textContent = label;
+        expand.disabled = apply.disabled = importing || assigned === 0;
         if (status.dataset.kind === "preview") status.textContent = "";
       } catch (error) {
         if (stamp !== revision) return;
+        movingPhoto = null;
+        renderedImages = [];
         previewImages.clear();
         status.dataset.kind = "preview";
         status.textContent = error?.message || "Не удалось открыть коллаж.";
@@ -374,6 +454,7 @@ const CollageEditor = (() => {
 
     function chooseTemplate(id) {
       stopDrag();
+      setSwapping(false);
       renderedPage = null;
       draft.template = id;
       activeSlot = Math.min(activeSlot, count() - 1);
@@ -384,6 +465,60 @@ const CollageEditor = (() => {
       queuePreview();
     }
 
+    function arrange() {
+      const cards = draftCards();
+      const suggestion = Album.suggestCollage(draft, cards);
+      const visible = activeSlots();
+      const selection = slot();
+      draft.slots.splice(0, visible.length, ...suggestion.order.map(index => visible[index]));
+      activeSlot = draft.slots.indexOf(selection);
+      draft.template = suggestion.template;
+      const size = Album.getPageSize(draftCards(), { layout: "custom", collage: draft });
+      if (size.landscape !== (suggestion.orientation === "landscape")) draft.orientation = suggestion.orientation;
+    }
+
+    match.onclick = () => {
+      if (!draft || importing || match.disabled) return;
+      stopDrag();
+      const before = snapshot();
+      history[cursor].slot = activeSlot;
+      arrange();
+      if (before === snapshot()) {
+        notice("Этот макет уже подходит к пропорциям фото.");
+        return;
+      }
+      redraw();
+      notice("Макет подобран. Стрелка «Отменить» вернёт прежний.");
+    };
+
+    function setSwapping(value) {
+      if (swapping === value) return;
+      swapping = value;
+      dialog.classList.toggle("swapping", value);
+      swap.setAttribute("aria-pressed", value);
+      swap.querySelector("span").textContent = value ? "Отмена" : "Поменять местами";
+      byId("collage-swap-hint").textContent = value
+        ? "Выбери, с какой секцией поменять секцию " + (activeSlot + 1) + ". Можно нажать на фото или номер." : "";
+      for (const group of [slots, hitboxes]) {
+        for (const button of group.children) {
+          const index = Number(button.dataset.slot);
+          const label = group === slots ? "Секция " : "Редактировать секцию ";
+          button.setAttribute("aria-label", value
+            ? index === activeSlot ? "Отменить обмен" : "Поменять с секцией " + (index + 1)
+            : label + (index + 1));
+        }
+      }
+    }
+
+    swap.onclick = () => {
+      stopDrag();
+      suppressClick = false;
+      setSwapping(!swapping);
+    };
+    dialog.addEventListener("click", event => {
+      if (swapping && !event.target.closest("#collage-swap, [data-slot]")) setSwapping(false);
+    }, true);
+
     function selectSlot(event) {
       const target = event.target.closest("[data-slot]");
       if (!target || !draft || drag) return;
@@ -391,14 +526,26 @@ const CollageEditor = (() => {
         suppressClick = false;
         return;
       }
-      activeSlot = Number(target.dataset.slot);
+      const next = Number(target.dataset.slot);
+      if (swapping) {
+        setSwapping(false);
+        if (next === activeSlot) return;
+        history[cursor].slot = activeSlot;
+        const items = draft.slots;
+        [items[activeSlot], items[next]] = [items[next], items[activeSlot]];
+        activeSlot = next;
+        renderInspector();
+        queuePreview();
+        return;
+      }
+      activeSlot = next;
       renderInspector();
       if (event.currentTarget === hitboxes) inspectorMode(true);
     }
 
     function startDrag(event) {
       const button = event.target.closest("[data-slot]");
-      if (!draft || !button || importing || event.button !== 0) return;
+      if (!draft || !button || importing || swapping || event.button !== 0) return;
       const index = Number(button.dataset.slot);
       const section = draft.slots[index];
       const geometry = renderedPage?.sections[index]?.photo;
@@ -416,7 +563,7 @@ const CollageEditor = (() => {
       if (geometry && !apply.disabled && section.fit === "cover" &&
           (getSettings().collageDragAny !== false || index === activeSlot)) {
         const bounds = canvas.getBoundingClientRect();
-        const card = getCards().find(item => item.id === section.cardId);
+        const card = album.get(section.cardId);
         if (card && bounds.width && bounds.height) {
           Object.assign(drag, {
             section, cropX: section.cropX ?? card.cropX, cropY: section.cropY ?? card.cropY,
@@ -445,7 +592,7 @@ const CollageEditor = (() => {
         zoom.value = section.zoom;
         showZoom();
       }
-      queuePreview("drag" + drag.index);
+      queuePreview("drag" + drag.index, drag.index);
     }
 
     function stopDrag() {
@@ -460,7 +607,7 @@ const CollageEditor = (() => {
 
     function setSlotPhoto(section, cardId) {
       if (section.cardId === cardId) return;
-      const card = getCards().find(item => item.id === cardId);
+      const card = album.get(cardId);
       Object.assign(section, { cardId, caption: null, zoom: null, cropX: null, cropY: null,
         date: null, time: null, showDate: Boolean(card?.showDate) });
     }
@@ -470,6 +617,99 @@ const CollageEditor = (() => {
       renderInspector();
       queuePreview();
     }
+
+    fitAll.onclick = () => {
+      const mode = activeSlots().every(item => item.fit === "contain") ? "cover" : "contain";
+      activeSlots().forEach(item => { item.fit = mode; });
+      renderInspector();
+      queuePreview();
+    };
+
+    // The picker is a temporary selection. Opening, filtering or cancelling it
+    // never touches the draft and never mixes a personal photo with a sample.
+    const pickButtons = new Map();
+    function syncPicked() {
+      const order = [...picked];
+      byId("picker-count").textContent = "Выбрано " + order.length + " из 9";
+      byId("picker-apply").disabled = byId("picker-clear").disabled = !picked.size;
+      for (const [id, button] of pickButtons) {
+        const number = order.indexOf(id) + 1;
+        if (button.dataset.order === String(number)) continue;
+        button.dataset.order = number;
+        button.setAttribute("aria-pressed", !!number);
+
+      }
+    }
+
+    function filterPicker() {
+      const filtered = searchCards([...album.values()], query.value);
+      const visible = new Set(filtered.map(item => item.id));
+      for (const [id, button] of pickButtons) button.hidden = !visible.has(id);
+      byId("picker-empty").hidden = !!filtered.length;
+      choices.scrollTop = 0;
+    }
+
+    function renderPicker() {
+      pickButtons.clear();
+      for (const [id, card] of album) {
+        const button = photoTile(card);
+        button.dataset.pick = id;
+        pickButtons.set(id, button);
+      }
+      const empty = document.createElement("p");
+      empty.id = "picker-empty";
+      empty.className = "empty-list";
+      empty.textContent = "Таких снимков нет. Попробуй другую дату или подпись.";
+      empty.hidden = true;
+      choices.replaceChildren(...pickButtons.values(), empty);
+      query.value = "";
+      query.hidden = album.size < 9;
+      syncPicked();
+      picker.scrollTop = choices.scrollTop = 0;
+    }
+
+    byId("collage-pick").onclick = () => {
+      if (!draft || importing || picker.open) return;
+      stopDrag();
+      picked.clear();
+      for (const item of activeSlots()) if (album.has(item.cardId)) picked.add(item.cardId);
+      renderPicker();
+      picker.showModal();
+    };
+    picker.addEventListener("cancel", event => { if (importing) event.preventDefault(); });
+    picker.addEventListener("close", () => {
+      if (picker.open) return;
+      choices.replaceChildren();
+      pickButtons.clear();
+      picked.clear();
+    });
+    query.oninput = filterPicker;
+    choices.onclick = event => {
+      const id = event.target.closest("[data-pick]")?.dataset.pick;
+      if (!id || !album.has(id)) return;
+      if (picked.has(id)) picked.delete(id);
+      else if (picked.size < 9) picked.add(id);
+      else { notice("На одном листе помещается до девяти фото. Сними выделение с одного из них."); return; }
+      syncPicked();
+    };
+    byId("picker-clear").onclick = () => { picked.clear(); syncPicked(); };
+    byId("picker-apply").onclick = () => {
+      if (!picked.size || !draft || importing) return;
+      const same = picked.size === count() && [...picked].every((id, i) => id === draft.slots[i].cardId);
+      history[cursor].slot = activeSlot;
+      if (!same) {
+        const showCaption = activeSlots().some(item => item.showCaption);
+        const selected = slot();
+        draft.slots = [...picked].map(id =>
+          draft.slots.find(item => item.cardId === id) || freshSlot(album.get(id), showCaption));
+        if (picked.size !== count()) draft.template = Album.collageTemplates.find(item => item.cells.length === picked.size).id;
+        activeSlot = Math.max(0, draft.slots.indexOf(selected));
+      }
+      arrange();
+      picker.close();
+      redraw();
+      byId("collage-controls").scrollTop = 0;
+    };
 
     const numbers = [...new Set(Album.collageTemplates.map(item => item.cells.length))];
     counts.replaceChildren(...numbers.map(number => {
@@ -519,7 +759,7 @@ const CollageEditor = (() => {
     zoom.addEventListener("input", () => {
       slot().zoom = Number(zoom.value);
       showZoom();
-      queuePreview("zoom");
+      queuePreview("zoom", activeSlot);
     });
     captionEnabled.addEventListener("change", () => {
       slot().showCaption = captionEnabled.checked;
@@ -553,21 +793,27 @@ const CollageEditor = (() => {
     byId("collage-no-captions").addEventListener("click", () => setAllCaptions(false));
 
     byId("collage-load-photo").addEventListener("click", () => fileInput.click());
-    fileInput.addEventListener("change", async () => {
-      const files = [...fileInput.files];
-      fileInput.value = "";
+    const pickerInput = byId("picker-files");
+    byId("picker-add").onclick = () => pickerInput.click();
+    fileInput.onchange = pickerInput.onchange = async event => {
+      const input = event.currentTarget;
+      const fromPicker = input === pickerInput;
+      const files = [...input.files];
+      input.value = "";
       if (!files.length || !draft || importing) return;
       const wasDemo = getCards().some(card => card.demo);
       stopDrag();
       importing = true;
-      apply.disabled = true;
+      expand.disabled = apply.disabled = true;
       dialog.inert = true;
+      if (fromPicker) picker.inert = true;
       status.textContent = "Открываем фото…";
       status.dataset.kind = "file";
       try {
         const cards = await onAddPhotos(files);
         status.textContent = "";
         if (!draft || !cards?.length) return;
+        indexPhotos();
         let restoringPhotos = false;
         if (wasDemo) {
           // Never mix a personal print with sample photos, text or share links.
@@ -575,16 +821,27 @@ const CollageEditor = (() => {
           if (saved) {
             restoringPhotos = true;
             draft = { ...Album.normalizeCollage(saved), paper: Album.paperChoice(saved.paper) };
+            fillSlots();
             activeSlot = draft.slots.findIndex(item => !item.cardId);
             if (activeSlot < 0 || activeSlot >= count()) activeSlot = 0;
           } else {
             draft.slots = [];
             fillSlots();
-            for (const section of draft.slots) setSlotPhoto(section, "");
+            if (!fromPicker) for (const section of draft.slots) setSlotPhoto(section, "");
+            else activeSlot = 0;
           }
           resetHistory();
           // Nothing in the new library was printed or applied yet.
           initial = "";
+        }
+        if (fromPicker) {
+          if (wasDemo) picked.clear();
+          const room = 9 - picked.size;
+          for (const card of cards.slice(0, room)) picked.add(card.id);
+          if (cards.length > room) notice("В коллаже до девяти снимков. Все новые фото добавлены в альбом.");
+          renderPicker();
+          redraw();
+          return;
         }
         const order = restoringPhotos && slot().cardId ? [] : [activeSlot];
         for (let i = 1; i < count(); i++) {
@@ -597,15 +854,22 @@ const CollageEditor = (() => {
         redraw();
       } catch (error) {
         if (error?.name === "AbortError") status.textContent = "";
-        else status.textContent = error?.message || "Не удалось открыть фото.";
+        else {
+          status.textContent = error?.message || "Не удалось открыть фото.";
+          if (fromPicker) notice(status.textContent);
+        }
       } finally {
         importing = false;
+        if (fromPicker) picker.inert = false;
         dialog.inert = false;
         updateActions();
         if (draft) queuePreview();
       }
-    });
+    };
 
+    expand.onclick = () => {
+      if (draft && !expand.disabled && !importing) SheetDetail.open(canvas);
+    };
     apply.addEventListener("click", () => {
       if (!draft || apply.disabled || importing) return;
       onApply(Album.normalizeCollage(draft), draft.paper);
@@ -614,14 +878,23 @@ const CollageEditor = (() => {
       dialog.close();
     });
     window.addEventListener("pagehide", () => { if (draft && drag) stopDrag(); });
-    dialog.addEventListener("cancel", event => { if (importing) event.preventDefault(); });
+    dialog.addEventListener("cancel", event => {
+      if (importing || swapping) event.preventDefault();
+      setSwapping(false);
+    });
     dialog.addEventListener("close", () => {
       if (dialog.open) return;
       stopDrag();
+      setSwapping(false);
       if (!applied && getDraft()) notice("Черновик останется в редакторе коллажа.");
       renderedPage = null;
+      renderedImages = [];
+      movingPhoto = undefined;
+      canvas.width = canvas.height = 1;
       previewImages.clear();
-      thumbnailCards = [];
+      album.clear();
+      photoButtons.clear();
+      markedPhotos.clear();
       photo.replaceChildren();
       draft = null;
       history.length = 0;
@@ -630,6 +903,7 @@ const CollageEditor = (() => {
 
     function open(sectionIndex = null) {
       if (dialog.open) return;
+      indexPhotos();
       const settings = getSettings();
       draft = { ...Album.normalizeCollage(settings.collage), paper: Album.paperChoice(settings.paper) };
       if (!cardsFor(draft, getCards()).some(Boolean)) {
@@ -653,9 +927,9 @@ const CollageEditor = (() => {
       }
       if (sectionIndex !== null) {
         const id = settings.collage?.slots?.[sectionIndex]?.cardId;
-        const match = id && activeSlots().findIndex(item => item.cardId === id);
-        activeSlot = id && match >= 0 && draft.slots[sectionIndex]?.cardId !== id
-          ? match : Math.min(sectionIndex, count() - 1);
+        const samePhoto = id && activeSlots().findIndex(item => item.cardId === id);
+        activeSlot = id && samePhoto >= 0 && draft.slots[sectionIndex]?.cardId !== id
+          ? samePhoto : Math.min(sectionIndex, count() - 1);
         inspectorMode(true);
       }
       dialog.showModal();

@@ -13,9 +13,11 @@ const Album = (() => {
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
   const toPixels = mm => Math.round(mm * DPI / MM_PER_INCH);
   const toPt = mm => (mm * 72 / MM_PER_INCH).toFixed(5);
+  const dateFormats = [false, true].map(year => new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric", month: "long", ...(year ? { year: "numeric" } : {})
+  }));
   const formatDate = (value, year = true) => validDate(value)
-    ? new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", ...(year ? { year: "numeric" } : {}) })
-      .format(new Date(value + "T12:00:00")).replace(/\s*г\.$/, "")
+    ? dateFormats[year ? 1 : 0].format(new Date(value + "T12:00:00")).replace(/\s*г\.$/, "")
     : "";
   const countLabel = (n, forms) => {
     const count = Math.abs(n);
@@ -599,45 +601,123 @@ const Album = (() => {
     return clipped;
   }
 
-  function drawCollage(ctx, cards, images, config, size, background) {
+  function collageSections(config, size) {
     const { width, height } = size;
     const margin = config?.framed === false ? 0 : toPixels(4.5);
     const gutter = margin ? toPixels(2) / 2 : 0;
     const areaWidth = width - 2 * margin;
     const areaHeight = height - 2 * margin;
-    const colors = captionColors(background);
 
-    return collageTemplate(config?.template).cells.map((cell, index) => {
+    return collageTemplate(config?.template).cells.map(cell => {
       const x = Math.round(margin + cell.x * areaWidth + (cell.x > .001 ? gutter : 0));
       const y = Math.round(margin + cell.y * areaHeight + (cell.y > .001 ? gutter : 0));
       const right = Math.round(margin + (cell.x + cell.width) * areaWidth - (cell.x + cell.width < .999 ? gutter : 0));
       const bottom = Math.round(margin + (cell.y + cell.height) * areaHeight - (cell.y + cell.height < .999 ? gutter : 0));
-      const section = { x, y, width: right - x, height: bottom - y };
+      return { x, y, width: right - x, height: bottom - y };
+    });
+  }
+
+  function sectionText(slot, card) {
+    const caption = slot?.showCaption === false ? "" : (slot?.caption ?? card?.caption ?? "").trim();
+    const dateText = slot?.showDate ? [formatDate(slot.date ?? card?.date), cleanTime(slot.time ?? card?.time)]
+      .filter(Boolean).join(" · ") : "";
+    return { caption, dateText };
+  }
+
+  // The layout picker and the print renderer measure exactly the same photo area.
+  function sectionMetrics(section, { caption, dateText }, lettering) {
+    const font = Math.round(clamp(Math.min(section.width / 15, section.height / 8), 23, 43));
+    const maxLines = section.height >= 365 ? 2 : 1;
+    const inset = Math.round(clamp(section.width * .037, 14, 32));
+    const textPadding = Math.round(font * .42);
+    const captionHeight = caption ? font * 1.15 * maxLines : 0;
+    const dateHeight = dateText ? dateFontSize(font) * 1.2 + (caption ? 11 : 1) : 0;
+    const textHeight = !caption && !dateText ? 0 : lettering
+      ? Math.round(Math.min(section.height * .32, (caption ? font * 1.81 : 0) + (dateText ? font * .91 : 0) + font * .54))
+      : Math.ceil(captionHeight + dateHeight + textPadding * 2);
+    const imageHeight = section.height - textHeight;
+    const frame = { ...section, height: imageHeight };
+    return { font, maxLines, inset, textPadding, textHeight, imageHeight, frame };
+  }
+
+  // Find the best assignment without trying all 9! orders. Each mask remembers
+  // which photos occupy the first cells. There are at most 512 masks.
+  function matchSections(scores) {
+    const total = 1 << scores.length;
+    const best = new Int32Array(total).fill(-1);
+    const last = new Uint8Array(total);
+    const length = new Uint8Array(total);
+    best[0] = 0;
+    for (let mask = 1; mask < total; mask++) {
+      const index = length[mask & (mask - 1)];
+      length[mask] = index + 1;
+      for (let bits = mask; bits; bits &= bits - 1) {
+        const bit = bits & -bits;
+        const source = 31 - Math.clz32(bit);
+        // A tie keeps existing positions, including intentionally blank cells.
+        const score = best[mask ^ bit] + scores[index][source] * 10 + Number(index === source);
+        if (score > best[mask]) {
+          best[mask] = score;
+          last[mask] = source;
+        }
+      }
+    }
+    const order = [];
+    for (let mask = total - 1; mask; mask ^= 1 << last[mask]) order.unshift(last[mask]);
+    return { order, score: best[total - 1] };
+  }
+
+  function suggestCollage(config, cards) {
+    const current = getPageSize(cards, { layout: "custom", collage: config });
+    const texts = cards.map((card, i) => sectionText(config.slots[i], card));
+    let best;
+    for (const orientation of ["portrait", "landscape"]) {
+      const size = getPageSize(cards, { orientation });
+      for (const item of collageTemplates) {
+        if (item.cells.length !== cards.length) continue;
+        const sections = collageSections({ ...config, template: item.id }, size);
+        const scores = sections.map(section => cards.map((card, i) => {
+          if (!card?.width || !card.height) return 0;
+          const slot = config.slots[i];
+          const { frame } = sectionMetrics(section, texts[i], config.lettering);
+          const aspect = card.rotate % 2 ? card.height / card.width : card.width / card.height;
+          const ratio = aspect * frame.height / frame.width;
+          // Visible fraction for a crop, or filled fraction for a contained photo.
+          const zoom = slot.fit === "contain" ? 1 : slot.zoom ?? card.zoom ?? 1;
+          return Math.round(1000 * Math.min(ratio, 1 / ratio) / (zoom * zoom));
+        }));
+        const { order, score } = matchSections(scores);
+        const rank = score * 4 + 2 * Number(current.landscape === size.landscape) + Number(config.template === item.id);
+        if (!best || rank > best.rank) best = { template: item.id, orientation, order, rank };
+      }
+    }
+    return best;
+  }
+
+  function drawCollagePhoto(ctx, image, card, slot, frame, background) {
+    if (!card || !image) return null;
+    const photo = drawPhoto(ctx, image, {
+      ...card,
+      fit: slot?.fit ?? card.fit,
+      zoom: slot?.zoom ?? card.zoom,
+      cropX: slot?.cropX ?? card.cropX,
+      cropY: slot?.cropY ?? card.cropY
+    }, frame, background);
+    drawGiftQR(ctx, card, frame);
+    return photo;
+  }
+
+  function drawCollage(ctx, cards, images, config, size, background) {
+    const colors = captionColors(background);
+    const lettering = config?.lettering === true;
+    return collageSections(config, size).map((section, index) => {
+      const { x, y } = section;
       const card = cards[index];
       const slot = config?.slots?.[index];
-      const caption = slot?.showCaption === false ? "" : (slot?.caption ?? card?.caption ?? "").trim();
-      const dateText = slot?.showDate ? [formatDate(slot.date ?? card?.date), cleanTime(slot.time ?? card?.time)]
-        .filter(Boolean).join(" · ") : "";
-      const font = Math.round(clamp(Math.min(section.width / 15, section.height / 8), 23, 43));
-      const maxLines = section.height >= 365 ? 2 : 1;
-      const inset = Math.round(clamp(section.width * .037, 14, 32));
-      const textPadding = Math.round(font * .42);
-      const captionHeight = caption ? font * 1.15 * maxLines : 0;
-      const dateHeight = dateText ? dateFontSize(font) * 1.2 + (caption ? 11 : 1) : 0;
-      const lettering = config?.lettering === true;
-      const textHeight = !caption && !dateText ? 0 : lettering
-        ? Math.round(Math.min(section.height * .32, (caption ? font * 1.81 : 0) + (dateText ? font * .91 : 0) + font * .54))
-        : Math.ceil(captionHeight + dateHeight + textPadding * 2);
-      const imageHeight = section.height - textHeight;
-      const frame = { ...section, height: imageHeight };
-      const photo = card && images[index] ? drawPhoto(ctx, images[index], {
-        ...card,
-        fit: slot?.fit ?? card.fit,
-        zoom: slot?.zoom ?? card.zoom,
-        cropX: slot?.cropX ?? card.cropX,
-        cropY: slot?.cropY ?? card.cropY
-      }, frame, background) : null;
-      if (photo) drawGiftQR(ctx, card, frame);
+      const text = sectionText(slot, card);
+      const { caption, dateText } = text;
+      const { font, maxLines, inset, textPadding, textHeight, imageHeight, frame } = sectionMetrics(section, text, lettering);
+      const photo = drawCollagePhoto(ctx, images[index], card, slot, frame, background);
       let clipped = false;
       if (textHeight && lettering) {
         clipped = drawInscription(ctx, { caption, captionStyle: card?.captionStyle || "hand" }, {
@@ -911,7 +991,7 @@ const Album = (() => {
   }
 
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
-    collageTemplates, collageTemplate, normalizeCollage, paperChoice, paperColor, captionStyle,
+    collageTemplates, collageTemplate, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle,
     getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, cropAfterDrag, beginPinch, cropAfterPinch,
     supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
 })();

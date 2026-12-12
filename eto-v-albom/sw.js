@@ -1,14 +1,14 @@
 "use strict";
 
 const RELEASE = {
-  "id": "b0317d26eb7c232e9a9b553d",
+  "id": "c4f6cd025c7893fe7c8837d6",
   "files": {
-    "album-core.js": "f6c6459ca5075488aac8ea8bdcef6b73e4337c8ce06d4d5ecf7c6116bd79719b",
+    "album-core.js": "976f063a402f419c8faa00bacbe980e256adeea6ff0abc29f3d2a98864ac8f5d",
     "album.webmanifest": "8df2370900379e962bbcd45961b8130c0a7f44a0ef21d9c38d72a140fde4a744",
-    "app.js": "d2e9d9d562258b0cf60f1ec9d36123d87227a4b3626c533a81efe517dc88ff12",
+    "app.js": "ffc5e414bd6761b82755514ef62e77bdb8c615084af28fbcf0d1393526f6782f",
     "apple-touch-icon.png": "0dd3fb89869766fa9d7e9c3550fe1087c2080c72c6768bad68adf12df267029f",
     "brand.svg": "23a2432d6bfba7b66e0d2fe0b141812e97f09f03828ae38c784e8339d5895eab",
-    "collage-editor.js": "213fbc456442c783319e18b9c9e4cc7f66b1ab068a9537a6cef4594424038bca",
+    "collage-editor.js": "8023d926ee94f2dab138554849bc1d8f342f4903c3b0fed33902aeed8b6ab25c",
     "decor.js": "18e6d49d391e25d246dd65a125d40bba2b1a77f45b79ddd5e309117eb794dda5",
     "demo/coffee-thumb.jpg": "8ccef49e5ab80110a3e16c50ba1bf4af284ffc5e2ed4da3e018c1f5d29debacb",
     "demo/coffee-v2-thumb.jpg": "2fb8d14feb908b82503ba827ad9898a69d8f96a87d110f4f6018be4a2a87497d",
@@ -40,7 +40,7 @@ const RELEASE = {
     "grain.svg": "dd6d580d0728283b4bee8804becf4acc18dcd2bace3487f55790674ec909bd10",
     "icon-large.png": "8c83f6d1cd33ee3eb8e5b1b898feddf54252f9c2e841666a5467e5bfcb466e59",
     "icon.png": "7e1ecdfdbce8867add0c1ea282d741c913f8f686f8345d80787fd6d93dfebb30",
-    "index.html": "429f0cbb45ec53e053fb86f6533864ac4337aebe08f920d1e71fe78bf64fe8cb",
+    "index.html": "0785a6a428ba2d6b36031df97ea09aee00600a0530702410151d391f7b333189",
     "keepsakes/balloon.webp": "834c178f8ee7e3c3bdb8809a17087c53c448cf61cce550c588a9feb08c3ffcf2",
     "keepsakes/chamomile.webp": "395d4746fcc47f6156e1ed06c4ab909209a7a6f8362e1541445c4a45b103dc96",
     "keepsakes/coast.webp": "4480a599c3909d9291e77fda793b666a86f1b96d6f07182230be080fb2912168",
@@ -55,8 +55,8 @@ const RELEASE = {
     "print-review.js": "fb1c4652f028e952f481fdc63b11fc4d2558d36f7bf4fc1b89a3d47bcfc58f54",
     "privacy.html": "13505432662147c391d6439f2b0691dd4577d291bf913e70a4d063003f4daa80",
     "qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
-    "stationery.css": "6f9524ed5916da7ac0d3a548baf3be6517a30ba8e645243ad3d1f6481ebd38e0",
-    "styles.css": "6f7f89b4507966fa80bbab8533804c86c24b22e0c4d975c575cef42d2a1bce80",
+    "stationery.css": "de2892d45daf69ee8bb6889ebc0b1edd7cfc934a696a8a86f7b92ed1582ec70c",
+    "styles.css": "d5b255c4d55bfb763bd8060986b53d744ce7d6023d397e6fee7b3674bfedc250",
     "updates.js": "2b234c2b3169e08d8bc10db1f0674cd15484c94f7064ebf68003c5fd8e04e36a"
   }
 };

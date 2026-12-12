@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="2.2.0">
+  <meta name="album-version" content="2.3.0">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -123,6 +123,8 @@
     <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="6.5" height="6.5" rx="1"/><rect x="14.5" y="3" width="6.5" height="6.5" rx="1"/><rect x="3" y="14.5" width="6.5" height="6.5" rx="1"/><path d="M14.5 14.5h.01M18 14.5h3v3m-6.5 0V21H18m3 0h.01"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6"/></symbol>
     <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 14h18M14 3v11"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 5C9 11 8 12 2 13c6 1 7 2 8 8 1-6 2-7 8-8-6-1-7-2-8-8ZM18 2v6m-3-3h6m-2 12v4m-2-2h4"/></symbol>
     <symbol id="i-type" viewBox="0 0 24 24"><path d="M2 19 7.5 5 13 19m-9.2-4.5h7.4M21 19v-9m0 4.5c0-6-6.4-6-6.4 0s6.4 6 6.4 0Z"/></symbol>
     <symbol id="i-palette" viewBox="0 0 24 24"><path d="M4 6a10 10 0 0 1 18 6c0 3-2 4-4 4h-1c-2 0-2.5 1.5-2 3 .5 2-1 3-3 3A10 10 0 0 1 4 6Z"/><path stroke-width="3" d="M6.5 12h.01m2.1-4.4h.01m4.9-1h.01m4 3.1h.01"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 4v3"/></symbol>
@@ -322,8 +324,9 @@
   </dialog>
   <dialog id="collage-dialog" class="dialog collage-dialog" aria-labelledby="collage-title">
     <div class="dialog-head collage-head">
-      <h2 id="collage-title">Коллаж</h2>
+      <h2 id="collage-title"><svg class="miniature" aria-hidden="true"><use href="#a-collage"/></svg>Коллаж</h2>
       <div class="history-actions">
+        <button type="button" class="icon-button" id="collage-expand" disabled title="Лист без разметки" aria-label="Посмотреть лист без разметки" aria-haspopup="dialog"><svg><use href="#i-full"/></svg></button>
         <button type="button" class="icon-button" id="collage-undo" disabled title="Отменить" aria-label="Отменить последнее изменение"><svg><use href="#i-undo"/></svg></button>
         <button type="button" class="icon-button redo" id="collage-redo" disabled title="Повторить" aria-label="Повторить изменение"><svg><use href="#i-undo"/></svg></button>
       </div>
@@ -332,6 +335,10 @@
     <div class="collage-workbench">
       <section class="collage-controls" id="collage-controls" aria-labelledby="collage-layout-title">
         <h3 id="collage-layout-title">Раскладка</h3>
+        <div class="collage-quick">
+          <button type="button" id="collage-pick" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-album"/></svg>Выбрать фото</button>
+          <button type="button" id="collage-auto" title="Подобрать макет, порядок снимков и ориентацию листа по пропорциям фото"><svg aria-hidden="true"><use href="#i-spark"/></svg>Подобрать макет</button>
+        </div>
         <p class="field-label" id="collage-count-label">Количество секций</p>
         <div class="collage-counts" id="collage-counts" role="group" aria-labelledby="collage-count-label"></div>
         <div class="collage-templates" id="collage-templates" role="group" aria-label="Варианты раскладки"></div>
@@ -367,8 +374,15 @@
           <span class="paper-label" id="collage-paper-size">100 × 148 мм</span>
         </div>
         <div class="collage-mat">
+          <div class="collage-keepsakes" aria-hidden="true">
+            <div class="flight"></div>
+            <div class="postage"></div>
+            <div class="herbarium"></div>
+            <div class="pencil-note"><span>вместе</span><svg viewBox="0 0 52 48"><path d="M22 41C17 34 3 23 5 13S17 3 23 21C31 3 48 0 47 13 46 24 26 39 19 44M14 32l6 8"/></svg></div>
+          </div>
           <div class="collage-paper" id="collage-paper">
             <canvas id="collage-canvas" role="img" aria-label="Лист коллажа для печати"></canvas>
+            <span class="tape" aria-hidden="true"></span>
             <div class="collage-hitboxes" id="collage-hitboxes" role="group" aria-label="Секции на листе"></div>
           </div>
         </div>
@@ -376,16 +390,18 @@
       </section>
 
       <div class="collage-tabs" role="group" aria-label="Инструменты коллажа">
-        <button type="button" aria-controls="collage-controls" aria-pressed="true" id="show-layout">Макет</button>
-        <button type="button" aria-controls="collage-inspector" aria-pressed="false" id="show-inspector">Секция 1</button>
+        <button type="button" aria-controls="collage-controls" aria-pressed="true" id="show-layout"><svg class="miniature" aria-hidden="true"><use href="#a-layout"/></svg>Макет</button>
+        <button type="button" aria-controls="collage-inspector" aria-pressed="false" id="show-inspector"><svg class="miniature" aria-hidden="true"><use href="#a-pencil"/></svg><span id="collage-tab-title">Секция 1</span></button>
       </div>
       <section class="collage-inspector" id="collage-inspector" aria-labelledby="collage-slot-title">
         <h3 id="collage-slot-title">Секция 1</h3>
         <div class="collage-slots" id="collage-slots" role="group" aria-label="Выбор секции"></div>
         <div class="collage-photo-head">
           <span id="collage-photo-label" class="field-label">Фото</span>
-          <button type="button" id="collage-empty" class="text-button">Убрать из секции</button>
+          <button type="button" id="collage-swap" class="text-button" aria-pressed="false" aria-controls="collage-hitboxes collage-slots"><svg aria-hidden="true"><use href="#i-swap"/></svg><span>Поменять местами</span></button>
+          <button type="button" id="collage-empty" class="text-button" aria-label="Убрать из секции">Убрать</button>
         </div>
+        <p class="form-note" role="status" id="collage-swap-hint"></p>
         <div class="collage-photo-row">
           <button class="icon-button" id="collage-load-photo" type="button" aria-label="Добавить одно или несколько фото" title="Добавить фото"><svg><use href="#i-plus"/></svg></button>
           <div class="collage-photos" id="collage-photo" role="group" aria-labelledby="collage-photo-label"></div>
@@ -393,7 +409,10 @@
         </div>
         <p id="collage-status" class="form-note" role="status"></p>
         <div id="collage-photo-options">
-        <label class="field-label" for="collage-fit">Кадрирование</label>
+        <div class="collage-fit-head">
+          <label class="field-label" for="collage-fit">Кадрирование</label>
+          <button type="button" class="text-button" id="collage-fit-all">Вписать все</button>
+        </div>
         <select id="collage-fit"><option value="cover">Заполнить секцию</option><option value="contain">Вписать фото целиком</option></select>
         <div class="collage-zoom" id="collage-zoom-control" hidden>
           <label class="zoom-label" for="collage-zoom"><span>Масштаб</span><output id="collage-zoom-value" for="collage-zoom">100%</output></label>
@@ -403,6 +422,7 @@
           <label class="collage-caption-switch">Подпись<input type="checkbox" class="switch" id="collage-caption-enabled" aria-controls="collage-caption"></label>
           <label class="field-label visually-hidden" for="collage-caption">Текст подписи</label>
           <textarea id="collage-caption" rows="2" maxlength="120" placeholder="Подпись к этому кадру"></textarea>
+          <p id="collage-caption-note" class="form-note" role="status"></p>
           <div class="collage-copy-actions" role="group" aria-label="Подписи во всём коллаже">
             <button class="text-button" id="collage-all-captions" type="button">Включить все</button>
             <button class="text-button" id="collage-no-captions" type="button">Скрыть все</button>
@@ -422,6 +442,24 @@
       <span class="collage-sheet-summary" id="collage-sheet-summary" aria-live="polite"></span>
       <button class="button secondary" type="button" data-close>Закрыть</button>
       <button class="button primary" type="button" id="collage-apply">Применить коллаж</button>
+    </div>
+  </dialog>
+
+  <dialog id="collage-picker" class="dialog album-dialog" aria-labelledby="picker-title">
+    <div class="dialog-head">
+      <div><h2 id="picker-title">Фото для коллажа</h2><p>Выбери до девяти снимков. Новые фото сохранятся в альбоме.</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть выбор фото"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <input type="search" id="picker-query" aria-label="Поиск снимков по подписи, имени файла или дате" placeholder="Подпись, имя файла или дата" autocomplete="off" hidden>
+    <div class="picker-toolbar">
+      <span id="picker-count" role="status"></span>
+      <button type="button" class="text-button" id="picker-clear">Снять выбор</button>
+    </div>
+    <div class="album-photos" id="picker-photos" role="group" aria-labelledby="picker-title"></div>
+    <div class="dialog-actions">
+      <input id="picker-files" type="file" accept="image/*,.heic,.heif" multiple hidden>
+      <button type="button" class="button secondary" id="picker-add"><svg aria-hidden="true"><use href="#i-plus"/></svg>Добавить фото</button>
+      <button type="button" class="button primary" id="picker-apply">Собрать коллаж</button>
     </div>
   </dialog>
 
@@ -576,6 +614,7 @@
     <ol class="help-list">
       <li>Подключи телефон или Mac к той же сети Wi-Fi, что и принтер.</li>
       <li>Выбери фото и макет. Кадр можно сдвинуть пальцем и увеличить. Для нескольких листов открой «Мой альбом» → «Печать нескольких».</li>
+      <li>Для коллажа нажми «Выбрать фото» и отметь до девяти снимков. Кнопка с четырьмя уголками покажет лист без номеров секций и декора.</li>
       <li>Нажми «Печатать». На iPhone выбери «Поделиться для печати» → «Печать». На Mac открой системное меню печати.</li>
       <li>Выбери Xiaomi, проверь размер бумаги 4 × 6″ и границы фото в предпросмотре. После печати отметь снимок через «•••».</li>
     </ol>

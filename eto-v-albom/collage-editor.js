@@ -85,6 +85,14 @@ const CollageEditor = (() => {
     const slot = () => draft.slots[activeSlot];
     const count = () => template().cells.length;
     const activeSlots = () => draft.slots.slice(0, count());
+    function inspectorMode(editing) {
+      dialog.classList.toggle("editing-slot", editing);
+      byId("show-layout").setAttribute("aria-pressed", String(!editing));
+      byId("show-inspector").setAttribute("aria-pressed", String(editing));
+      if (editing) byId("collage-inspector").scrollTop = 0;
+    }
+    byId("show-layout").onclick = () => inspectorMode(false);
+    byId("show-inspector").onclick = () => inspectorMode(true);
 
     const syncPaper = bindPalette(byId("collage-palette"), paper => {
       draft.paper = Album.paperChoice(paper);
@@ -158,6 +166,7 @@ const CollageEditor = (() => {
       const all = getCards();
       const card = all.find(item => item.id === selected.cardId);
       byId("collage-slot-title").textContent = "Секция " + (activeSlot + 1);
+      byId("show-inspector").textContent = byId("collage-slot-title").textContent;
       photo.replaceChildren(new Option("Пустая секция", ""),
         ...all.map(item => new Option(titleFor(item), item.id)));
       photo.value = card?.id || "";
@@ -270,9 +279,7 @@ const CollageEditor = (() => {
       }
       activeSlot = Number(target.dataset.slot);
       renderInspector();
-      if (event.currentTarget === hitboxes && matchMedia("(max-width: 580px)").matches) {
-        photo.scrollIntoView({ block: "nearest" });
-      }
+      if (event.currentTarget === hitboxes) inspectorMode(true);
     }
 
     function startDrag(event) {
@@ -444,9 +451,12 @@ const CollageEditor = (() => {
       if (dialog.open) return;
       const settings = getSettings();
       draft = { ...Album.normalizeCollage(settings.collage), paper: Album.paperChoice(settings.paper) };
+      if (!cardsFor(draft, getCards()).some(Boolean)) draft.slots = [];
       activeSlot = 0;
       suppressClick = false;
       status.textContent = "";
+      inspectorMode(false);
+      byId("collage-controls").scrollTop = 0;
       byId("collage-stage-note").textContent = settings.collageDragAny !== false
         ? "Нажми на секцию для выбора. Перетащи фото, чтобы сместить кадр."
         : "Выбери секцию, затем перетащи фото в ней.";

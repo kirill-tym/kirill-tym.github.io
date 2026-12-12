@@ -13,7 +13,8 @@ const useIcon = name => {
 const DEFAULT_COLLAGE_DRAG_ANY = true;
 const state = {
   db: null, cards: [], selected: null, filter: "pending", partner: null,
-  settings: { layout: "caption", paper: "cream", orientation: "auto", collage: null, collageDragAny: DEFAULT_COLLAGE_DRAG_ANY }, busy: false,
+  settings: { layout: "caption", paper: "white", orientation: "auto", collage: null, collageDragAny: DEFAULT_COLLAGE_DRAG_ANY }, busy: false,
+  examples: false, surprise: false,
   batchIds: new Set(), memory: null, liveAudio: null, recording: null, recordingPending: false,
   saving: 0, storageFailed: false
 };
@@ -21,7 +22,7 @@ const imageCache = new Map();
 const thumbURLs = new Map();
 const printURLs = [];
 const preview = byId("preview");
-const gallery = byId("gallery");
+const app = byId("app");
 const toast = byId("toast");
 let toastTimer;
 let previewPending = false;
@@ -33,23 +34,36 @@ let preparedPrintFile = null;
 const cardLabel = n => Album.countLabel(n, ["кадр", "кадра", "кадров"]);
 const sheetLabel = n => Album.countLabel(n, ["лист", "листа", "листов"]);
 const current = () => state.cards.find(card => card.id === state.selected);
-const waiting = () => state.cards.filter(card => !card.printed);
-const inView = () => state.cards.filter(card => card.printed === (state.filter === "printed"));
+const hasPhotos = () => state.cards.some(card => !card.demo);
+const catalog = () => state.examples || !hasPhotos() ? state.cards.filter(card => card.demo) : state.cards.filter(card => !card.demo);
+const waiting = () => catalog().filter(card => !card.printed);
+const inView = () => catalog().filter(card => card.printed === (state.filter === "printed"));
 const memoryCard = () => state.cards.find(card => card.id === state.memory);
 const hasMemory = card => Boolean(card?.otherMemory.trim() || card?.audio || card?.audioLink);
+const linked = card => Boolean(card?.giftLink || card?.audioLink);
 const titleFor = card => card.caption.trim().replace(/\s+/g, " ") || card.name;
 const sortCards = () => state.cards.sort((a, b) => b.added - a.added);
 const sampleText = [
-  ["lake", "Вечер у озера", "2026-08-16", 0.35, "Мне запомнилось, как мы уже собирались уходить, а свет вдруг лёг на самые верхушки гор. Мы ещё немного постояли и в итоге встретили закат."],
+  ["sisters", "Вечер у озера", "2026-08-16", 0, ""],
   ["coffee", "Кофе и торт у окна", "2026-08-19", 0.14, ""],
-  ["flowers", "После летнего дождя", "2026-08-22", 0.10, ""]
+  ["flowers", "После летнего дождя", "2026-08-22", 0.10, ""],
+  ["lake", "Последний день в горах", "2026-08-25", -0.09, "Мы уже собирались уходить, а свет вдруг лёг на самые верхушки гор. Решили ещё немного постоять и в итоге встретили закат."]
 ];
+
+// Canvas text must use identical fonts when previewing, printing and exporting offline.
+const printFonts = document.fonts ? Promise.all(["530 92px Caveat", "550 61px Literata", "550 61px Manrope"]
+  .map(font => document.fonts.load(font, "Вечер у озера Aa 2026"))).catch(() => {}) : Promise.resolve();
 
 function notice(message) {
   clearTimeout(toastTimer);
+  (Array.from(document.querySelectorAll("dialog[open]")).at(-1) || document.body).append(toast);
   toast.textContent = message;
   toast.hidden = false;
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 5200);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, message.length > 58 ? 5400 : 2600);
+}
+
+for (const event of ["pointerdown", "keydown"]) {
+  document.addEventListener(event, () => { toast.hidden = true; }, { passive: true });
 }
 
 function failure(error) {
@@ -61,7 +75,7 @@ function storageProblem() {
   state.storageFailed = true;
   byId("local-status").textContent = "Локальное сохранение недоступно";
   byId("local-status").classList.add("unavailable");
-  notice("Браузер не сохранил изменения. Скачай копию через меню «Файлы альбома».");
+  notice("Браузер не сохранил изменения. Скачай копию через «Настройки».");
 }
 
 function saveStore(name, callback) {
@@ -71,29 +85,76 @@ function saveStore(name, callback) {
     .catch(storageProblem).finally(() => { state.saving--; });
 }
 
+let cardWrites = Promise.resolve();
+function writeCards(cards, method = "put") {
+  if (!state.db) return Promise.resolve();
+  const snapshots = cards.map(card => ({ ...card }));
+  state.saving++;
+  // Finish older writes first so delayed audio encoding cannot resurrect a
+  // removed card, roll back its caption or overwrite a refreshed Drive link.
+  const pending = cardWrites.then(async () => {
+    const records = state.binaryStorage && method !== "delete"
+      ? await Promise.all(snapshots.map(Album.packMedia)) : snapshots;
+    return Album.writeStores(state.db, ["cards"], tx => {
+      const store = tx.objectStore("cards");
+      for (const record of records) store[method](method === "delete" ? record.id : record);
+    });
+  }).finally(() => { state.saving--; });
+  cardWrites = pending.catch(() => {});
+  return pending;
+}
+
 function saveCard(card) {
-  saveStore("cards", store => store.put(card));
+  writeCards([card]).catch(storageProblem);
+}
+
+function editorState() {
+  return { ...state.settings, selected: state.selected, partner: state.partner, filter: state.filter };
+}
+
+// A deleted photo or an example omitted from a backup must not leave private text behind.
+function collageForCards(value, cards) {
+  if (!value) return null;
+  const collage = Album.normalizeCollage(value);
+  const ids = new Set(cards.map(card => card.id));
+  collage.slots = collage.slots.map(slot => ids.has(slot.cardId) ? slot : { cardId: "" });
+  return collage.slots.some(slot => slot.cardId) ? collage : null;
+}
+
+function restoreEditor(last, cards) {
+  const available = id => cards.some(card => card.id === id);
+  if (["caption", "full", "pair", "custom"].includes(last.layout)) state.settings.layout = last.layout;
+  state.settings.paper = Album.paperChoice(last.paper);
+  state.settings.collage = collageForCards(last.collage, cards);
+  if (typeof last.collageDragAny === "boolean") state.settings.collageDragAny = last.collageDragAny;
+  if (["auto", "portrait", "landscape"].includes(last.orientation)) state.settings.orientation = last.orientation;
+  state.partner = last.partner === "" || available(last.partner) ? last.partner : null;
+  if (last.filter === "printed" || last.filter === "pending") state.filter = last.filter;
+  if (available(last.selected)) state.selected = last.selected;
+  if (state.settings.layout === "custom" && !CollageEditor.cardsFor(state.settings.collage, cards).some(Boolean)) {
+    state.settings.layout = "caption";
+  }
 }
 
 function saveSettings() {
-  saveStore("settings", store => store.put(
-    { ...state.settings, selected: state.selected, filter: state.filter }, "editor"
-  ));
+  saveStore("settings", store => store.put(editorState(), "editor"));
 }
 
-async function addCards(cards) {
-  if (state.db) {
-    await Album.writeStores(state.db, ["cards"], tx => {
-      const store = tx.objectStore("cards");
-      for (const card of cards) store.add(card);
-    });
-  }
+async function addCards(cards, editor = null) {
+  await writeCards(cards, "add");
   state.cards.push(...cards);
   sortCards();
   if (cards[0]) {
+    state.examples = false;
+    if (state.settings.layout === "custom") state.settings.layout = "caption";
+    setTool(null);
     state.selected = cards[0].id;
     state.filter = cards[0].printed ? "printed" : "pending";
     state.partner = null;
+    if (editor) {
+      restoreEditor(editor, cards);
+      if (!inView().some(card => card.id === state.selected)) state.selected = inView()[0]?.id || null;
+    }
     saveSettings();
   }
   refresh();
@@ -112,13 +173,14 @@ function sourceImage(card) {
       imageCache.delete(key);
       throw error;
     }));
-    if (imageCache.size > 7) imageCache.delete(imageCache.keys().next().value);
+    if (imageCache.size > 9) imageCache.delete(imageCache.keys().next().value);
   }
   return imageCache.get(key);
 }
 
 function thumbElement(card) {
   const image = document.createElement("img");
+  image.loading = "lazy";
   image.src = thumb(card);
   image.alt = "";
   image.draggable = false;
@@ -134,41 +196,115 @@ function textElement(tag, text, className = "") {
 
 function renderGallery() {
   const pending = waiting().length;
-  const printed = state.cards.length - pending;
+  const printed = catalog().length - pending;
   const list = byId("photo-list");
+  const film = byId("film");
   const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-  const { scrollLeft, scrollTop } = list;
+  const visible = inView();
+  const custom = state.settings.layout === "custom";
   byId("pending-count").textContent = pending;
   byId("printed-count").textContent = printed;
   byId("tab-pending").setAttribute("aria-pressed", state.filter === "pending");
   byId("tab-printed").setAttribute("aria-pressed", state.filter === "printed");
-  byId("collection-count").textContent = cardLabel(state.cards.length) + " · " + pending + " к печати";
+  byId("collection-count").textContent = cardLabel(printed + pending) + " · " + pending + " к печати";
   byId("open-batch").disabled = !pending;
-  byId("gallery-note").textContent = state.cards.some(card => card.demo) ? "Учебные снимки для примера." : "";
-  byId("clear-demo").hidden = !state.cards.some(card => card.demo);
-  const buttons = inView().map(card => {
-    const item = textElement("button", "", "photo-item");
+  const demos = state.cards.some(card => card.demo);
+  const showingExamples = demos && (state.examples || !hasPhotos());
+  byId("show-demo").hidden = !demos || !hasPhotos();
+  byId("show-demo").textContent = showingExamples ? "Мои фото" : "Показать примеры";
+  byId("gallery-note").textContent = showingExamples ? "Это фото для примера." : "";
+  byId("clear-demo").hidden = !showingExamples;
+  byId("prev").hidden = byId("next").hidden = visible.length < 2 || custom;
+  const selected = new Set(custom ? activePage().filter(Boolean).map(item => item.id) : [state.selected]);
+
+  const makeItem = (card, detailed) => {
+    const item = textElement("button", "", detailed ? "album-item" : "photo-item");
     item.type = "button";
     item.dataset.id = card.id;
-    item.setAttribute("aria-current", card.id === state.selected ? "true" : "false");
-    const info = textElement("span", "", "photo-info");
-    info.append(textElement("strong", titleFor(card)), textElement("small", Album.formatDate(card.date) || "Без даты"));
-    item.append(thumbElement(card), info);
-    item.addEventListener("click", () => useCard(card.id));
+    item.setAttribute("aria-current", String(selected.has(card.id)));
+    item.title = titleFor(card);
+    item.setAttribute("aria-label", [titleFor(card), Album.formatDate(card.date)].filter(Boolean).join(", "));
+    item.append(thumbElement(card));
+    if (detailed) {
+      const info = textElement("span", "", "photo-info");
+      info.append(textElement("strong", titleFor(card)), textElement("small", Album.formatDate(card.date) || "Без даты"));
+      item.append(info);
+    }
+    item.addEventListener("click", () => {
+      if (detailed) byId("album-dialog").close();
+      useCard(card.id);
+    });
     return item;
-  });
-  if (!buttons.length) {
-    const message = state.filter === "printed" ? "Здесь появятся напечатанные снимки." : "Добавь фото для альбома.";
-    buttons.push(textElement("p", message, "empty-list"));
-  }
+  };
+  const oldPosition = film.scrollLeft;
+  const buttons = visible.map(card => makeItem(card, false));
   list.replaceChildren(...buttons);
-  list.scrollLeft = scrollLeft;
-  list.scrollTop = scrollTop;
+  film.scrollLeft = oldPosition;
   if (focusedId) buttons.find(item => item.dataset.id === focusedId)?.focus({ preventScroll: true });
+  const first = buttons.find(item => item.getAttribute("aria-current") === "true");
+  if (first) {
+    const rect = first.getBoundingClientRect();
+    const frame = film.getBoundingClientRect();
+    if (rect.left < frame.left + 4 || rect.right > frame.right - 4) {
+      film.scrollLeft += rect.left + rect.width / 2 - frame.left - frame.width / 2;
+    }
+  }
+  const library = byId("album-photos");
+  if (byId("album-dialog").open) {
+    const items = visible.map(card => makeItem(card, true));
+    if (!items.length) items.push(textElement("p", state.filter === "printed" ?
+      "Здесь появятся напечатанные снимки." : "Нет снимков в очереди на печать.", "empty-list"));
+    library.replaceChildren(...items);
+    library.scrollTop = 0;
+  }
+}
+
+function stepPhoto(step) {
+  const cards = inView();
+  const index = cards.findIndex(card => card.id === state.selected);
+  if (cards.length > 1 && index >= 0 && state.settings.layout !== "custom") {
+    useCard(cards[(index + step + cards.length) % cards.length].id);
+  }
+}
+
+function setTool(name) {
+  const tools = document.querySelectorAll(".mobile-tools [data-tool]");
+  if (name) app.dataset.tool = name;
+  else delete app.dataset.tool;
+  for (const button of tools) {
+    const active = button.dataset.tool === name;
+    button.setAttribute("aria-expanded", String(active));
+    if (active) byId("tool-title").textContent = button.textContent;
+  }
+}
+
+function syncZoom(card) {
+  const contained = card.fit === "contain";
+  const zoom = byId("zoom");
+  const value = contained ? 1 : card.zoom;
+  zoom.value = value;
+  zoom.disabled = contained;
+  zoom.style.setProperty("--value", (value - 1) * 100 / 1.5 + "%");
+  byId("zoom-out").disabled = contained || value <= 1;
+  byId("zoom-in").disabled = value >= 2.5;
+  byId("zoom-value").value = Math.round(value * 100) + "%";
+  byId("fit").setAttribute("aria-pressed", String(contained));
+  byId("fit").title = contained ? "Заполнить рамку" : "Вписать целиком";
+  byId("fit").setAttribute("aria-label", byId("fit").title);
+  byId("reset-crop").hidden = false;
+  byId("reset-crop").disabled = !(card.zoom !== 1 || card.rotate || card.fit === "contain" || card.cropX || card.cropY);
+}
+
+function syncMemoryStatus(card) {
+  const status = byId("memory-status");
+  status.textContent = card.giftLink ? (card.giftChanged ? "Есть изменения · обновить QR" : "QR-код добавлен на фото") :
+    card.audioLink ? "Ссылка добавлена на фото" : card.surprise && !card.revealed ? "Тебе оставили послание" :
+    card.audio || card.myMemory.trim() || card.otherMemory.trim() ? "Черновик на устройстве" : "Добавить голос или текст";
+  byId("mobile-memory").classList.toggle("linked", linked(card));
 }
 
 function choosePartner(card) {
-  const available = state.cards.filter(other => other.id !== card.id);
+  const available = catalog().filter(other => other.id !== card.id);
   if (state.partner === "") return null;
   return available.find(other => other.id === state.partner) || available.find(other => other.printed === card.printed)
     || available[0] || null;
@@ -193,52 +329,66 @@ function renderEditor() {
   const pair = layout === "pair";
   const pageCards = activePage().filter(Boolean);
   const hasPage = pageCards.length > 0;
-  byId("editor").disabled = false;
-  byId("studio-footer").hidden = !hasPage;
-  byId("paper").hidden = !hasPage;
+  const isEmpty = !hasPage;
+  app.classList.toggle("empty", isEmpty);
+  byId("mat").dataset.layout = layout;
+  byId("editor").disabled = isEmpty;
+  byId("studio-footer").hidden = isEmpty;
+  byId("paper").hidden = isEmpty;
   byId("preview-empty").hidden = hasPage;
-  byId("rotate-photo").hidden = custom || !card;
-  byId("export-backup").disabled = !state.cards.length;
-  byId("remove-photo").disabled = !card;
-  for (const button of document.querySelectorAll("[data-layout]")) {
+  byId("empty-title").textContent = state.filter === "printed" ? "Здесь будут отпечатки" :
+    catalog().length ? "Всё напечатано" : "Добавь первое фото";
+  byId("empty-switch").hidden = !catalog().length;
+  byId("empty-switch").textContent = state.filter === "printed" ? "К печати" : "Открыть напечатанные";
+  byId("crop-tools").hidden = custom || !card;
+  byId("edit-collage").hidden = !custom;
+  byId("export-backup").disabled = !hasPhotos();
+  byId("remove-photo").hidden = !card || custom;
+  for (const button of byId("layout-options").querySelectorAll("[data-layout]")) {
     const option = button.dataset.layout;
     button.setAttribute("aria-pressed", option === layout || (pair && option === "custom"));
     button.disabled = !card && option !== "custom";
   }
   byId("pair-options").hidden = !pair || !card;
-  byId("photo-controls").hidden = custom || !card;
+  byId("photo-controls").hidden = custom || layout === "full" || !card;
   byId("applied-collage").hidden = !custom;
   if (custom) {
     const template = Album.collageTemplate(collage?.template);
     byId("applied-collage").textContent = template.title + " · " + CollageEditor.sectionLabel(template.cells.length);
   }
-  byId("orientation").disabled = pair;
-  byId("orientation").value = orientation;
+  byId("orientation").disabled = pair || custom;
+  byId("orientation").value = custom ? collage.orientation : orientation;
   byId("palette").hidden = layout === "full" || !hasPage;
   mainPaper(paper);
-  byId("open-memory").disabled = !card;
-  for (const id of ["export-jpg", "export-pdf", "print-one", "toggle-printed"]) byId(id).disabled = !hasPage;
+  byId("open-memory").hidden = custom || !card;
+  byId("mobile-memory").hidden = byId("action-qr").hidden = custom || !card;
+  document.querySelector('button[data-tool="caption"]').hidden = custom;
+  document.querySelector('button[data-tool="color"]').hidden = custom || layout === "full";
+  for (const id of ["export-jpg", "export-pdf", "print-one", "toggle-printed", "save-as", "expand", "mobile-more", "more-photo"]) {
+    byId(id).disabled = !hasPage;
+  }
   const printed = custom ? hasPage && pageCards.every(item => item.printed) : card?.printed;
   byId("toggle-printed").querySelector("span").textContent = printed ? "Вернуть к печати" :
-    custom ? "Отметить коллаж" : "Отметить печать";
-  if (!card) return;
-
+    custom ? "Отметить коллаж напечатанным" : "Отметить напечатанным";
+  if (!card) { setTool(null); return; }
   if (pair) {
     const select = byId("partner");
-    select.replaceChildren(new Option("Оставить пустым", ""), ...state.cards.filter(other => other.id !== card.id)
+    select.replaceChildren(new Option("Оставить пустым", ""), ...catalog().filter(other => other.id !== card.id)
       .map(other => new Option(titleFor(other), other.id)));
     select.value = choosePartner(card)?.id || "";
   }
-  byId("caption").value = card.caption;
+  if (byId("caption").value !== card.caption) byId("caption").value = card.caption;
+  const font = byId("font");
+  const style = Album.captionStyle(card.captionStyle);
+  if (style === "legacy" && !font.querySelector('[value="legacy"]')) font.add(new Option("Как раньше", "legacy"));
+  if (style !== "legacy") font.querySelector('[value="legacy"]')?.remove();
+  font.value = style;
+  byId("font-name").textContent = font.selectedOptions[0].text;
   byId("photo-date").value = card.date;
+  byId("date-text").textContent = Album.formatDate(card.date) || "Выбрать дату";
   byId("date-visible").checked = card.showDate;
-  byId("fit").value = card.fit;
-  byId("zoom").value = card.zoom;
-  byId("zoom").disabled = card.fit === "contain";
-  byId("zoom-value").value = Math.round(card.zoom * 100) + "%";
-  byId("date-visible").disabled = layout === "full";
-  byId("memory-status").textContent = card.revealed ? "Воспоминание открыто" :
-    hasMemory(card) ? "Вторая версия ждёт внутри" : "Добавить воспоминание";
+  syncZoom(card);
+  syncMemoryStatus(card);
 }
 
 async function paintPreview() {
@@ -251,15 +401,20 @@ async function paintPreview() {
   }
   const settings = { ...state.settings };
   try {
-    const images = await imagesForPage(cards);
+    const [images] = await Promise.all([imagesForPage(cards), printFonts]);
     if (revision !== previewTick) return;
     previewGeometry = Album.drawPage(preview, cards, images, settings);
     const { landscape, widthMM, heightMM, primary } = previewGeometry;
     byId("paper").classList.toggle("landscape", landscape);
     byId("paper-label").textContent = widthMM + " × " + heightMM + " мм";
+    byId("jpeg-size").textContent = preview.width + " × " + preview.height + " пикселей · 300 dpi";
+    byId("pdf-size").textContent = "Лист " + byId("paper-label").textContent;
+    byId("caption-note").hidden = !previewGeometry.clipped;
+    byId("caption-note").textContent = previewGeometry.clipped ? "На листе поместилась только часть подписи. Сократи текст." : "";
     const canPan = !!primary && cards[0].fit === "cover" && (primary.overflowX > 1 || primary.overflowY > 1);
     preview.classList.toggle("pannable", canPan);
-    byId("preview-note").textContent = settings.layout === "custom" ? "Кадры и подписи меняются в «Кастомизации»." :
+    preview.classList.toggle("zoomable", !!primary && cards[0].fit === "cover");
+    byId("preview-note").textContent = settings.layout === "custom" ? "Нажми «Изменить коллаж» для редактирования." :
       canPan ? "Перетащи снимок внутри рамки." :
         cards[0].fit === "contain" ? "Виден весь снимок." : "Увеличь масштаб, чтобы сместить кадр.";
     preview.setAttribute("aria-label", "Лист для печати " + widthMM + " на " + heightMM + " мм. " + pageCards.map(titleFor).join(". "));
@@ -286,7 +441,8 @@ function refresh() {
 }
 
 function useCard(id) {
-  if (id === state.selected) return;
+  if (id === state.selected && state.settings.layout !== "custom") return;
+  if (state.settings.layout === "custom") state.settings.layout = "caption";
   state.selected = id;
   state.partner = null;
   refresh();
@@ -294,7 +450,7 @@ function useCard(id) {
 }
 
 function changeFilter(filter) {
-  if (filter === state.filter) return;
+  if (state.settings.layout === "custom") state.settings.layout = "caption";
   state.filter = filter;
   state.selected = inView()[0]?.id || null;
   state.partner = null;
@@ -306,6 +462,10 @@ function changeCard(values, previewOnly = false) {
   const card = current();
   if (!card) return;
   Object.assign(card, values);
+  if (card.giftLink && ["caption","captionStyle","date","showDate","rotate"].some(key => key in values)) {
+    card.giftChanged = true;
+    syncMemoryStatus(card);
+  }
   saveCard(card);
   if (previewOnly) queuePreview();
   else refresh();
@@ -313,6 +473,7 @@ function changeCard(values, previewOnly = false) {
 
 function changeSettings(values) {
   Object.assign(state.settings, values);
+  if (values.layout) renderGallery();
   renderEditor();
   queuePreview();
   saveSettings();
@@ -349,6 +510,7 @@ async function withBusy(button, work) {
 }
 
 async function renderSheets(pages, settings) {
+  await printFonts;
   const canvas = document.createElement("canvas");
   const results = [];
   for (const cards of pages) {
@@ -423,9 +585,11 @@ function runOne(kind, button) {
     const sheets = await renderSheets([cards], settings);
     const name = settings.layout === "custom" ? "Kollazh-" + Album.localDate() : printableName(first);
     if (kind === "jpg") {
+      byId("save-dialog").close();
       download(sheets[0].blob, name + ".jpg");
       notice("JPG готов. Его можно открыть и отправить на печать.");
     } else if (kind === "pdf") {
+      byId("save-dialog").close();
       download(await Album.pdfFromPages(sheets), name + ".pdf");
       notice("PDF готов к печати.");
     } else {
@@ -436,13 +600,9 @@ function runOne(kind, button) {
 
 async function markCards(cards, printed) {
   const updates = cards.map(card => ({ ...card, printed }));
-  if (state.db) {
-    await Album.writeStores(state.db, ["cards"], tx => {
-      const store = tx.objectStore("cards");
-      for (const card of updates) store.put(card);
-    });
-  }
+  await writeCards(updates);
   for (const card of cards) card.printed = printed;
+  if (state.settings.layout === "custom") state.settings.layout = "caption";
   if (!inView().some(card => card.id === state.selected)) state.selected = inView()[0]?.id || null;
   state.partner = null;
   saveSettings();
@@ -469,6 +629,7 @@ function selectedBatch() {
 
 function batchSummary() {
   const cards = selectedBatch();
+  byId("batch-select").textContent = cards.length === cardsInPeriod().length ? "Снять выделение" : "Выбрать все";
   const pages = Album.makePages(cards, byId("batch-layout").value);
   byId("batch-summary").textContent = cardLabel(cards.length) + " · " + sheetLabel(pages.length);
   for (const id of ["batch-pdf", "batch-print", "batch-mark"]) byId(id).disabled = !cards.length;
@@ -536,8 +697,11 @@ function setLiveAudio(blob) {
 
 function renderMemory(card) {
   const exists = hasMemory(card);
-  const revealed = card.revealed && exists && !!card.myMemory.trim();
-  byId("reveal-memory").hidden = !!revealed;
+  const recipient = state.surprise && exists;
+  const revealed = recipient && card.revealed && !!card.myMemory.trim();
+  byId("message-label").textContent = recipient ? "Как ты помнишь этот день?" : "Твоё послание";
+  byId("memory-title").textContent = recipient ? "Две версии одного дня" : "Послание по QR-коду";
+  byId("reveal-memory").hidden = !recipient || revealed;
   byId("reveal-memory").disabled = !exists || !card.myMemory.trim();
   byId("revealed").hidden = !revealed;
   byId("revealed-copy").textContent = revealed ? card.otherMemory : "";
@@ -546,58 +710,127 @@ function renderMemory(card) {
   linkNode.hidden = !link;
   if (link) linkNode.href = link;
   else linkNode.removeAttribute("href");
-  const desiredAudio = revealed ? card.audio : null;
+  for (const id of ["gift-sharing", "memory-details", "memory-manual-link"]) byId(id).hidden = recipient;
+  byId("author-tools").hidden = !recipient || !revealed;
+  byId("recording-tools").hidden = recipient && !revealed;
+  byId("record-audio").parentElement.hidden = recipient;
+  const desiredAudio = !recipient || revealed ? card.audio : null;
   if (desiredAudio !== renderMemory.currentAudio) {
     setLiveAudio(desiredAudio);
     renderMemory.currentAudio = desiredAudio;
   }
-  byId("remove-audio").hidden = !card.audio;
+  byId("audio-manage").hidden = !card.audio;
+  byId("remove-audio").hidden = recipient || !card.audio;
+  byId("download-audio").hidden = !card.audio;
   byId("audio-name").textContent = card.audio ? card.audioName || "Аудиозапись прикреплена" : "";
   byId("export-gift").disabled = !exists;
+}
+
+function showMemoryLinkStatus(text, error = false) {
+  const note = byId("url-note");
+  note.textContent = text;
+  note.dataset.error = String(error);
+  byId("memory-url").setAttribute("aria-invalid", String(error));
+}
+
+function renderMemoryLink(card, message) {
+  const link = Album.cleanLink(card.audioLink);
+  byId("memory-url").value = link;
+  byId("memory-add-qr").textContent = link ? "Обновить ссылку" : "Сохранить ссылку";
+  byId("memory-remove-qr").hidden = !link;
+  showMemoryLinkStatus(message ?? (link ? "Ссылка сохранена." : ""));
+}
+
+function showGiftStatus(text, error = false) {
+  const note = byId("gift-status");
+  note.textContent = text;
+  note.dataset.error = String(error);
+}
+
+function renderGiftShare(card) {
+  const link = Album.cleanGiftLink(card.giftLink);
+  const drive = AlbumGifts.isDriveLink(link);
+  byId("gift-result").hidden = !link;
+  byId("revoke-confirm").hidden = true;
+  byId("gift-revoke").hidden = !drive;
+  byId("share-gift").textContent = drive ? "Обновить карточку по QR" : link ? "Создать QR через Google Drive" : "Добавить QR на фото";
+  if (!link) {
+    byId("gift-open").removeAttribute("href");
+    return;
+  }
+  byId("gift-open").href = link;
+  const canvas = byId("gift-qr");
+  const context = canvas.getContext("2d");
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  Album.drawQR(context, link, { x: 0, y: 0, size: canvas.width });
 }
 
 function openMemory() {
   const card = current();
   if (!card) return;
   state.memory = card.id;
+  state.surprise = !!card.surprise;
   byId("memory-card-name").textContent = titleFor(card);
   byId("memory-preview").src = thumb(card);
   byId("my-memory").value = card.myMemory;
   byId("other-memory").value = card.otherMemory;
-  byId("memory-url").value = card.audioLink;
-  byId("memory-details").open = false;
-  byId("url-note").dataset.error = "false";
-  byId("url-note").textContent = "QR появится в макетах с подписью. Открой доступ к записи получателю ссылки.";
+  byId("memory-details").open = !!card.otherMemory && !state.surprise;
+  byId("memory-manual-link").open = false;
+  renderMemoryLink(card);
+  showGiftStatus(card.giftChanged ? "В послании есть изменения. Обнови карточку, чтобы их увидели по QR-коду." : "");
+  renderGiftShare(card);
   byId("record-audio").hidden = !(navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined");
   renderMemory(card);
   byId("memory-dialog").showModal();
+  byId("memory-dialog").scrollTop = 0;
+  if (!state.surprise) prepareDrive();
+}
+
+function prepareDrive() {
+  if (navigator.onLine === false) return;
+  AlbumGifts.prepare().catch(() => {
+    if (memoryCard()) showGiftStatus("Не удалось загрузить вход в Google. Записи останутся на устройстве.", true);
+  });
+}
+
+byId("author-tools").onclick = () => {
+  state.surprise = false;
+  renderMemory(memoryCard());
+  prepareDrive();
+};
+
+function dirtyGift(card) {
+  if (!card.giftLink) return;
+  card.giftChanged = true;
+  if (card === memoryCard()) showGiftStatus("Изменения пока видны только тебе. Обнови карточку по QR-коду.");
 }
 
 function updateMemory(values, render = true) {
   const card = memoryCard();
   if (!card) return;
   Object.assign(card, values);
+  dirtyGift(card);
   saveCard(card);
   if (render) renderMemory(card);
-  renderEditor();
-  queuePreview();
+  syncMemoryStatus(card);
+  if ("audioLink" in values) queuePreview();
 }
 
-function updateMemoryLink() {
-  const input = byId("memory-url");
-  const url = Album.cleanLink(input.value);
-  const valid = !!url || !input.value.trim();
-  byId("url-note").dataset.error = String(!valid);
-  byId("url-note").textContent = valid
-    ? "QR появится в макетах с подписью. Открой доступ к записи получателю ссылки."
-    : "Вставь действующую ссылку HTTPS не длиннее 360 знаков. На листе сохранена предыдущая ссылка.";
-  if (valid && memoryCard()?.audioLink !== url) updateMemory({ audioLink: url });
+function showRecording(started) {
+  const button = byId("record-audio");
+  button.classList.toggle("recording", Boolean(started));
+  byId("attach-audio").disabled = !!started;
+  byId("remove-audio").disabled = !!started;
+  const seconds = Math.round((Date.now() - started) / 1000);
+  button.querySelector("span").textContent = started
+    ? "Стоп · " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
+    : "Записать голос";
 }
 
 async function recordAudio() {
   const button = byId("record-audio");
   if (state.recording) {
-    state.recording.recorder.stop();
+    if (state.recording.recorder.state !== "inactive") state.recording.recorder.stop();
     return;
   }
   if (state.recordingPending || !memoryCard()) return;
@@ -611,14 +844,17 @@ async function recordAudio() {
       stream.getTracks().forEach(track => track.stop());
       return;
     }
-    const recorder = new MediaRecorder(stream);
+    const mp4 = "audio/mp4;codecs=mp4a.40.2";
+    const recorder = new MediaRecorder(stream, MediaRecorder.isTypeSupported?.(mp4) ? { mimeType: mp4 } : undefined);
     const chunks = [];
     let size = 0;
     const finish = () => {
       if (recorder.state !== "inactive") recorder.stop();
     };
+    const started = Date.now();
     const timer = setTimeout(finish, 120000);
-    state.recording = { recorder, stream, timer };
+    const clock = setInterval(() => showRecording(started), 500);
+    state.recording = { recorder, stream, timer, clock };
     recorder.addEventListener("dataavailable", event => {
       chunks.push(event.data);
       size += event.data.size;
@@ -626,9 +862,10 @@ async function recordAudio() {
     });
     recorder.addEventListener("stop", () => {
       clearTimeout(timer);
+      clearInterval(clock);
       stream.getTracks().forEach(track => track.stop());
       if (state.recording?.recorder === recorder) state.recording = null;
-      button.textContent = "Записать голос";
+      showRecording(null);
       const card = state.cards.find(other => other.id === cardId);
       if (!card || !size) return;
       if (size > Album.AUDIO_LIMIT) {
@@ -637,24 +874,28 @@ async function recordAudio() {
       }
       card.audio = new Blob(chunks, { type: recorder.mimeType || chunks[0].type || "audio/webm" });
       card.audioName = "Голосовая заметка";
+      dirtyGift(card);
       saveCard(card);
       if (state.memory === cardId) renderMemory(card);
       renderEditor();
     });
     recorder.addEventListener("error", () => {
       clearTimeout(timer);
+      clearInterval(clock);
       stream.getTracks().forEach(track => track.stop());
       if (state.recording?.recorder === recorder) state.recording = null;
-      button.textContent = "Записать голос";
+      showRecording(null);
       notice("Не получилось записать звук.");
     });
     recorder.start(500);
-    button.textContent = "Остановить запись";
+    showRecording(started);
   } catch {
     if (stream) stream.getTracks().forEach(track => track.stop());
-    if (state.recording?.stream === stream) {
+    if (state.recording && state.recording.stream === stream) {
       clearTimeout(state.recording.timer);
+      clearInterval(state.recording.clock);
       state.recording = null;
+      showRecording(null);
     }
     notice("Микрофон недоступен. Можно добавить готовый аудиофайл.");
   } finally {
@@ -674,23 +915,26 @@ async function importImages(files) {
       errors.push(file.name);
     }
   }
+  const now = Date.now();
+  cards.forEach((card, index) => { card.added = now - index; });
   if (cards.length) await addCards(cards);
   if (errors.length) {
     notice((cards.length ? "Добавлено: " + cardLabel(cards.length) + ". " : "") +
       "Не открылись " + errors.length + " фото. Попробуй JPEG или PNG.");
-  } else if (cards.length) notice("Добавлено: " + cardLabel(cards.length) + ".");
+  } else if (cards.length) {
+    if (state.binaryStorage) notice("Хранилище может быть временным. Сохрани копию альбома перед выходом.");
+    else if (cards.length > 1) notice("Добавлено " + cardLabel(cards.length) + ".");
+  }
 }
 
 async function deleteCards(cards) {
   if (!cards.length) return;
-  if (state.db) {
-    await Album.writeStores(state.db, ["cards"], tx => {
-      const store = tx.objectStore("cards");
-      for (const card of cards) store.delete(card.id);
-    });
-  }
+  await writeCards(cards, "delete");
   const ids = new Set(cards.map(card => card.id));
   state.cards = state.cards.filter(card => !ids.has(card.id));
+  state.settings.collage = collageForCards(state.settings.collage, state.cards);
+  if (!state.cards.some(card => card.demo)) state.examples = false;
+  if (state.settings.layout === "custom") state.settings.layout = "caption";
   for (const id of ids) {
     const url = thumbURLs.get(id);
     if (url) URL.revokeObjectURL(url);
@@ -706,13 +950,13 @@ async function deleteCards(cards) {
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => button.closest("dialog").close());
 });
-byId("open-help").onclick = () => byId("help-dialog").showModal();
+byId("open-help").onclick = byId("help-settings").onclick = () => byId("help-dialog").showModal();
 const dragMode = byId("collage-drag-any");
 const settingsStatus = byId("settings-status");
 byId("open-settings").onclick = () => {
-  dragMode.checked = state.settings.collageDragAny;
-  settingsStatus.textContent = "";
-  byId("settings-dialog").showModal();
+  const panel = byId("drag-panel");
+  panel.hidden = !panel.hidden;
+  byId("open-settings").setAttribute("aria-expanded", String(!panel.hidden));
 };
 dragMode.onchange = () => {
   state.settings.collageDragAny = dragMode.checked;
@@ -726,93 +970,202 @@ byId("reset-settings").onclick = () => {
   saveSettings();
 };
 byId("open-files").onclick = () => {
-  byId("delete-confirm").hidden = true;
+  dragMode.checked = state.settings.collageDragAny;
+  settingsStatus.textContent = "";
   byId("files-dialog").showModal();
 };
+byId("more-photo").onclick = byId("mobile-more").onclick = () => {
+  const custom = state.settings.layout === "custom";
+  const card = current();
+  byId("actions-title").textContent = custom ? "Коллаж" : "Снимок";
+  byId("action-name").textContent = custom ? byId("applied-collage").textContent : titleFor(card);
+  byId("delete-confirm").hidden = true;
+  byId("delete-note").textContent = card?.giftLink
+    ? "Фото и заметки исчезнут с устройства. QR-код останется активным. Чтобы закрыть доступ, сначала отключи ссылку в послании."
+    : "Фото и все записи к нему будут удалены с устройства.";
+  byId("actions-dialog").showModal();
+};
+byId("open-album").onclick = () => {
+  byId("demo-confirm").hidden = true;
+  byId("album-dialog").showModal();
+  renderGallery();
+};
+byId("save-as").onclick = () => byId("save-dialog").showModal();
+byId("expand").onclick = () => {
+  const large = byId("large-preview");
+  large.width = preview.width;
+  large.height = preview.height;
+  large.getContext("2d").drawImage(preview, 0, 0);
+  byId("large-dialog").showModal();
+};
+byId("large-dialog").addEventListener("close", () => { byId("large-preview").width = 1; });
+byId("prev").onclick = () => stepPhoto(-1);
+byId("next").onclick = () => stepPhoto(1);
+document.addEventListener("keydown", event => {
+  if (event.defaultPrevented || event.target.matches("select,input,textarea") || document.querySelector("dialog[open]")) return;
+  if (event.key === "ArrowLeft") stepPhoto(-1);
+  if (event.key === "ArrowRight") stepPhoto(1);
+  if (event.key === "Escape") setTool(null);
+});
+for (const button of document.querySelectorAll(".mobile-tools [data-tool]")) {
+  button.addEventListener("click", () => {
+    const name = button.dataset.tool;
+    if (name === "caption" && state.settings.layout === "full") changeSettings({ layout: "caption" });
+    setTool(name);
+  });
+}
+byId("tool-close").onclick = () => { setTool(null); renderGallery(); };
+matchMedia("(max-width: 780px)").addEventListener("change", () => setTool(null));
+if (!CSS.supports("width: 1cqh") && typeof ResizeObserver === "function") {
+  new ResizeObserver(([entry]) => {
+    byId("paper").style.setProperty("--area-h", entry.contentRect.height + "px");
+  }).observe(document.querySelector(".print-area"));
+}
 
 const photoInput = byId("photo-input");
-for (const id of ["add-photos", "gallery-add"]) byId(id).onclick = () => photoInput.click();
+for (const id of ["add-photos", "gallery-add", "album-add", "empty-add"]) {
+  byId(id).onclick = () => { if (!state.busy) photoInput.click(); };
+}
 photoInput.onchange = () => {
   const files = [...photoInput.files];
   photoInput.value = "";
-  if (files.length) withBusy(byId("add-photos"), () => importImages(files));
+  if (!files.length) return;
+  byId("album-dialog").close();
+  withBusy(byId("add-photos"), () => importImages(files));
 };
-gallery.ondragover = event => {
+document.body.ondragover = event => {
   if (!event.dataTransfer.types.includes("Files")) return;
   event.preventDefault();
-  gallery.classList.add("is-dragging");
+  if (!document.querySelector("dialog[open]")) document.body.classList.add("is-dragging");
 };
-gallery.ondragleave = event => {
-  if (!gallery.contains(event.relatedTarget)) gallery.classList.remove("is-dragging");
+document.body.ondragleave = event => {
+  if (!document.body.contains(event.relatedTarget)) document.body.classList.remove("is-dragging");
 };
-gallery.ondrop = event => {
+document.body.ondrop = event => {
   event.preventDefault();
-  gallery.classList.remove("is-dragging");
-  if (!byId("add-photos").disabled && event.dataTransfer.files.length) {
+  document.body.classList.remove("is-dragging");
+  if (!document.querySelector("dialog[open]") && !byId("add-photos").disabled && event.dataTransfer.files.length) {
     withBusy(byId("add-photos"), () => importImages([...event.dataTransfer.files]));
   }
 };
-
 byId("tab-pending").onclick = () => changeFilter("pending");
 byId("tab-printed").onclick = () => changeFilter("printed");
-byId("clear-demo").onclick = () => withBusy(byId("clear-demo"), async () => {
+byId("empty-switch").onclick = () => changeFilter(state.filter === "printed" ? "pending" : "printed");
+byId("show-demo").onclick = () => {
+  state.examples = !state.examples;
+  byId("demo-confirm").hidden = true;
+  changeFilter(waiting().length ? "pending" : "printed");
+};
+byId("clear-demo").onclick = () => {
+  byId("demo-links").hidden = !state.cards.some(card => card.demo && card.giftLink);
+  byId("demo-confirm").hidden = false;
+};
+byId("cancel-examples").onclick = () => { byId("demo-confirm").hidden = true; };
+byId("remove-examples").onclick = event => withBusy(event.currentTarget, async () => {
   await deleteCards(state.cards.filter(card => card.demo));
+  byId("album-dialog").close();
   notice("Примеры убраны.");
 });
 byId("layout-options").onclick = event => {
   const option = event.target.closest("[data-layout]");
-  if (!option) return;
+  if (!option || option.disabled) return;
   if (option.dataset.layout === "custom") collageEditor.open();
   else changeSettings({ layout: option.dataset.layout });
 };
+byId("edit-collage").onclick = () => collageEditor.open();
+byId("font").onchange = event => changeCard({ captionStyle: event.target.value });
 byId("orientation").onchange = event => changeSettings({ orientation: event.target.value });
 byId("partner").onchange = event => {
   state.partner = event.target.value;
+  saveSettings();
   queuePreview();
 };
-byId("fit").onchange = event => changeCard({ fit: event.target.value });
+byId("fit").onclick = () => {
+  const card = current();
+  if (card) changeCard({ fit: card.fit === "cover" ? "contain" : "cover" });
+};
 byId("rotate-photo").onclick = () => {
   const card = current();
   if (card) changeCard({ rotate: (card.rotate + 1) % 4, cropX: 0, cropY: 0 });
 };
-byId("zoom").oninput = event => {
+byId("reset-crop").onclick = () => changeCard({ rotate: 0, cropX: 0, cropY: 0, zoom: 1, fit: "cover" });
+function setZoom(value, persist) {
   const card = current();
   if (!card) return;
-  card.zoom = Number(event.target.value);
-  byId("zoom-value").value = Math.round(card.zoom * 100) + "%";
+  card.fit = "cover";
+  card.zoom = Album.clamp(Math.round(value * 100) / 100, 1, 2.5);
+  syncZoom(card);
   queuePreview();
-};
+  if (persist) saveCard(card);
+}
+byId("zoom-out").onclick = () => setZoom(current().zoom - .1, true);
+byId("zoom-in").onclick = () => setZoom(current().fit === "contain" ? 1 : current().zoom + .1, true);
+byId("zoom").oninput = event => setZoom(Number(event.target.value), false);
 byId("zoom").onchange = () => { if (current()) saveCard(current()); };
 byId("caption").oninput = event => changeCard({ caption: event.target.value }, true);
 byId("caption").onchange = renderGallery;
 byId("photo-date").onchange = event => changeCard({ date: event.target.value });
 byId("date-visible").onchange = event => changeCard({ showDate: event.target.checked });
 
+// A pinch keeps the original point of the picture under the gesture midpoint.
+// CSS pixels are mapped into the same print geometry used by the exporter.
+const pointers = new Map();
+function pinchGesture(bounds) {
+  const [a, b] = Array.from(pointers.values());
+  return {
+    distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+    x: ((a.x + b.x) / 2 - bounds.left) * preview.width / bounds.width,
+    y: ((a.y + b.y) / 2 - bounds.top) * preview.height / bounds.height
+  };
+}
+
 preview.addEventListener("pointerdown", event => {
   const card = current();
-  if (!card || state.settings.layout === "custom" || !previewGeometry?.primary ||
-      !preview.classList.contains("pannable") || event.button !== 0) return;
+  if (!card || !previewGeometry?.primary || card.fit !== "cover" || event.button !== 0 ||
+      state.settings.layout === "custom" || pointers.size >= 2) return;
   const bounds = preview.getBoundingClientRect();
-  const { frame, overflowX, overflowY } = previewGeometry.primary;
+  const photo = previewGeometry.primary;
+  const { frame, overflowX, overflowY } = photo;
   const scaleX = preview.width / bounds.width;
   const scaleY = preview.height / bounds.height;
   const x = (event.clientX - bounds.left) * scaleX;
   const y = (event.clientY - bounds.top) * scaleY;
   if (x < frame.x || x > frame.x + frame.width || y < frame.y || y > frame.y + frame.height) return;
-  drag = { id: card.id, pointer: event.pointerId, x: event.clientX, y: event.clientY, scaleX, scaleY,
-    cropX: card.cropX, cropY: card.cropY, overflowX, overflowY };
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   preview.setPointerCapture(event.pointerId);
+  if (pointers.size === 1) {
+    drag = { id: card.id, pointer: event.pointerId, x: event.clientX, y: event.clientY, scaleX, scaleY,
+      cropX: card.cropX, cropY: card.cropY, overflowX, overflowY };
+  } else {
+    const center = pinchGesture(bounds);
+    drag = { id: card.id, pinch: true, bounds, photo, zoom: card.zoom, distance: center.distance,
+      anchorX: (center.x - photo.x) / photo.width, anchorY: (center.y - photo.y) / photo.height };
+  }
 });
 preview.addEventListener("pointermove", event => {
   const card = current();
-  if (!drag || event.pointerId !== drag.pointer || card?.id !== drag.id) return;
-  Object.assign(card, Album.cropAfterDrag(drag, event.clientX, event.clientY));
+  if (!drag || !pointers.has(event.pointerId) || card?.id !== drag.id) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (drag.pinch) {
+    const center = pinchGesture(drag.bounds);
+    const { photo, zoom, distance, anchorX, anchorY } = drag;
+    card.zoom = Album.clamp(Math.round(100 * zoom * center.distance / distance) / 100, 1, 2.5);
+    const w = photo.width * card.zoom / zoom;
+    const h = photo.height * card.zoom / zoom;
+    const frame = photo.frame;
+    card.cropX = w - frame.width > 1 ? Album.clamp(2 * (frame.x - center.x + anchorX * w) / (w - frame.width) - 1, -1, 1) : 0;
+    card.cropY = h - frame.height > 1 ? Album.clamp(2 * (frame.y - center.y + anchorY * h) / (h - frame.height) - 1, -1, 1) : 0;
+  } else {
+    Object.assign(card, Album.cropAfterDrag(drag, event.clientX, event.clientY));
+  }
+  syncZoom(card);
   queuePreview();
 });
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   preview.addEventListener(type, event => {
-    if (!drag || event.pointerId !== drag.pointer) return;
-    const card = state.cards.find(item => item.id === drag.id);
+    if (!pointers.has(event.pointerId)) return;
+    pointers.clear();
+    const card = state.cards.find(item => item.id === drag?.id);
     if (card) saveCard(card);
     drag = null;
   });
@@ -822,6 +1175,7 @@ for (const [id, kind] of [["export-jpg", "jpg"], ["export-pdf", "pdf"], ["print-
   byId(id).onclick = event => runOne(kind, event.currentTarget);
 }
 byId("toggle-printed").onclick = event => {
+  byId("actions-dialog").close();
   if (state.settings.layout === "custom") {
     const cards = [...new Set(activePage().filter(Boolean))];
     const printed = cards.some(card => !card.printed);
@@ -840,6 +1194,15 @@ byId("toggle-printed").onclick = event => {
   });
 };
 byId("open-batch").onclick = openBatch;
+byId("batch-select").onclick = () => {
+  const cards = cardsInPeriod();
+  const allSelected = cards.every(card => state.batchIds.has(card.id));
+  for (const card of cards) {
+    if (allSelected) state.batchIds.delete(card.id);
+    else state.batchIds.add(card.id);
+  }
+  renderBatch();
+};
 byId("batch-period").onchange = renderBatch;
 byId("batch-layout").onchange = batchSummary;
 for (const [id, kind] of [["batch-pdf", "pdf"], ["batch-print", "print"], ["batch-mark", "mark"]]) {
@@ -865,10 +1228,32 @@ byId("save-print").onclick = () => {
 };
 byId("print-dialog").addEventListener("close", clearPrint);
 
-byId("open-memory").onclick = openMemory;
+byId("action-qr").onclick = () => { byId("actions-dialog").close(); openMemory(); };
+byId("open-memory").onclick = byId("mobile-memory").onclick = () => openMemory();
 byId("my-memory").oninput = event => updateMemory({ myMemory: event.target.value });
 byId("other-memory").oninput = event => updateMemory({ otherMemory: event.target.value, revealed: false });
-byId("memory-url").onchange = updateMemoryLink;
+byId("memory-url").oninput = () => showMemoryLinkStatus("");
+byId("memory-qr-form").onsubmit = event => {
+  event.preventDefault();
+  const card = memoryCard();
+  if (!card) return;
+  const input = byId("memory-url");
+  const link = Album.cleanLink(input.value.trim());
+  if (!link) {
+    input.focus();
+    showMemoryLinkStatus("Вставь HTTPS-ссылку длиной до 360 знаков.", true);
+    return;
+  }
+  if (card.audioLink !== link) updateMemory({ audioLink: link });
+  renderMemoryLink(card, card.giftLink ? "Обнови карточку по QR, чтобы сохранить ссылку в ней." : "QR со ссылкой добавлен на фото.");
+};
+byId("memory-remove-qr").onclick = () => {
+  const card = memoryCard();
+  if (!card) return;
+  updateMemory({ audioLink: "" });
+  renderMemoryLink(card, "Ссылка удалена.");
+  byId("memory-add-qr").focus();
+};
 byId("reveal-memory").onclick = () => {
   if (memoryCard()?.myMemory.trim() && hasMemory(memoryCard())) updateMemory({ revealed: true });
 };
@@ -888,9 +1273,96 @@ byId("audio-input").onchange = event => {
   }
 };
 byId("record-audio").onclick = recordAudio;
+byId("download-audio").onclick = () => {
+  const card = memoryCard();
+  if (!card?.audio) return;
+  const mediaType = card.audio.type.split(";", 1)[0];
+  const extension = {
+    "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/mpeg": "mp3", "audio/x-wav": "wav",
+    "video/mp4": "mp4", "video/webm": "webm", "application/ogg": "ogg"
+  }[mediaType] ?? mediaType.match(/^audio\/(?:x-)?([a-z0-9]+)$/)?.[1] ?? "audio";
+  const name = (card.audioName || "Голосовая заметка").replace(/[\\/:*?"<>|]/g, "-");
+  download(card.audio, /\.[a-z0-9]{2,5}$/i.test(name) ? name : name + "." + extension);
+};
 byId("remove-audio").onclick = () => updateMemory({ audio: null, audioName: "" });
+
+async function finishRecordingForGift(card) {
+  if (!state.recording) return;
+  const { recorder } = state.recording;
+  const previousAudio = card.audio;
+  await new Promise((resolve, reject) => {
+    recorder.addEventListener("stop", resolve, { once: true });
+    recorder.addEventListener("error", reject, { once: true });
+    if (recorder.state !== "inactive") recorder.stop();
+  });
+  if (card.audio === previousAudio) throw new Error("Не удалось сохранить новую запись.");
+}
+
+byId("share-gift").onclick = event => {
+  const card = memoryCard();
+  if (!card || state.busy) return;
+  if (state.recordingPending) {
+    showGiftStatus("Подтверди доступ к микрофону, чтобы сохранить запись.");
+    return;
+  }
+  withBusy(event.currentTarget, async () => {
+    try {
+      if (!state.db) throw new Error("Сначала разреши браузеру сохранить карточку на устройстве.");
+      if (!navigator.onLine) throw new Error("Для создания QR-кода нужен интернет. Послание сохранено на устройстве.");
+      if (!AlbumGifts.canSave()) showGiftStatus("Подключаем Google Drive…");
+      const authorization = AlbumGifts.connect();
+      await Promise.all([authorization, finishRecordingForGift(card)]);
+      const previous = AlbumGifts.isDriveLink(card.pendingGiftLink) ? card.pendingGiftLink : card.giftLink;
+      const link = await AlbumGifts.makeLink(previous);
+      card.pendingGiftLink = link;
+      await writeCards([card]);
+      showGiftStatus("Сохраняем зашифрованную копию в Google Drive…");
+      const snapshot = { ...card };
+      const savedLink = await AlbumGifts.save(link, snapshot);
+      const changed = ["myMemory","otherMemory","audio","audioLink","caption","captionStyle","date","showDate","rotate"]
+        .some(key => card[key] !== snapshot[key]);
+      const updated = { ...card, giftLink: savedLink, giftChanged: changed };
+      delete updated.pendingGiftLink;
+      await writeCards([updated]);
+      card.giftLink = savedLink;
+      card.giftChanged = changed;
+      delete card.pendingGiftLink;
+      if (card === memoryCard()) {
+        renderGiftShare(card);
+        showGiftStatus(changed ? "Фото с QR готово. Обнови послание ещё раз, чтобы добавить последние правки." : "Карточка в Google Drive. QR-код добавлен на фото.");
+      }
+      if (current() === card) syncMemoryStatus(card);
+      queuePreview();
+    } catch (error) {
+      showGiftStatus(error.message || "Не удалось сохранить карточку.", true);
+    }
+  });
+};
+byId("gift-revoke").onclick = () => { byId("revoke-confirm").hidden = false; };
+byId("cancel-revoke").onclick = () => { byId("revoke-confirm").hidden = true; };
+byId("revoke-now").onclick = event => {
+  const card = memoryCard();
+  if (!AlbumGifts.isDriveLink(card?.giftLink)) return;
+  withBusy(event.currentTarget, async () => {
+    try {
+      await AlbumGifts.connect();
+      await AlbumGifts.revoke(card.giftLink);
+      delete card.giftLink;
+      delete card.giftChanged;
+      delete card.pendingGiftLink;
+      saveCard(card);
+      if (card === memoryCard()) {
+        renderGiftShare(card);
+        showGiftStatus(card.audioLink ? "Послание отключено. На фото осталась твоя собственная ссылка." : "Ссылка отключена.");
+      }
+      if (current() === card) syncMemoryStatus(card);
+      queuePreview();
+    } catch (error) {
+      showGiftStatus(error.message || "Не удалось отключить ссылку.", true);
+    }
+  });
+};
 byId("export-gift").onclick = event => {
-  updateMemoryLink();
   const card = memoryCard();
   if (hasMemory(card)) withBusy(event.currentTarget, async () => {
     download(await Album.encodeArchive([{ ...card }], true), "Odin-kadr-dve-versii.albom.json");
@@ -908,7 +1380,13 @@ byId("memory-dialog").addEventListener("close", () => {
 byId("export-backup").onclick = event => withBusy(event.currentTarget, async () => {
   const snapshot = state.cards.filter(card => !card.demo).map(card => ({ ...card }));
   if (!snapshot.length) { notice("Добавь свои фото, чтобы сохранить копию."); return; }
-  download(await Album.encodeArchive(snapshot), "Fotoalbom-" + Album.localDate() + ".albom.json");
+  const editor = editorState();
+  editor.collage = collageForCards(editor.collage, snapshot);
+  if (!snapshot.some(card => card.id === editor.selected)) {
+    editor.selected = snapshot[0].id;
+    editor.filter = snapshot[0].printed ? "printed" : "pending";
+  }
+  download(await Album.encodeArchive(snapshot, false, editor), "Fotoalbom-" + Album.localDate() + ".albom.json");
   notice("Копия альбома готова.");
 });
 byId("import-backup").onclick = () => byId("backup-input").click();
@@ -917,11 +1395,12 @@ byId("backup-input").onchange = event => {
   event.target.value = "";
   if (!file) return;
   withBusy(byId("import-backup"), async () => {
-    const { cards, gift } = await Album.decodeArchive(file);
+    const { cards, gift, editor } = await Album.decodeArchive(file);
     const ids = new Set(state.cards.map(card => card.id));
     const added = cards.filter(card => !ids.has(card.id));
     if (!added.length) { notice("Эти кадры уже есть в альбоме."); return; }
-    await addCards(added);
+    // When merging albums, keep the current device's layout and settings.
+    await addCards(added, hasPhotos() ? null : editor);
     byId("files-dialog").close();
     notice("Импортировано: " + cardLabel(added.length) + ".");
     if (gift) openMemory();
@@ -933,7 +1412,7 @@ byId("delete-now").onclick = event => {
   const card = current();
   if (card) withBusy(event.currentTarget, async () => {
     await deleteCards([card]);
-    byId("files-dialog").close();
+    byId("actions-dialog").close();
     notice("Кадр убран из альбома.");
   });
 };
@@ -947,7 +1426,8 @@ function seed() {
   return sampleText.map(([key, caption, date, cropY, otherMemory], index) => Album.makeCard({
     id: "demo-" + key, name: caption, caption, date, cropY, otherMemory,
     src: demoFile(key + ".jpg"), thumbSrc: demoFile(key + "-thumb.jpg"),
-    width: 512, height: 1024, added: now - index, demo: true
+    width: key === "sisters" ? 1122 : 512, height: key === "sisters" ? 1402 : 1024,
+    added: now - index, demo: true, captionStyle: "hand"
   }));
 }
 
@@ -958,7 +1438,11 @@ async function start() {
       Album.readStore(state.db, "cards"), Album.readStore(state.db, "settings", "seed"),
       Album.readStore(state.db, "settings", "editor")
     ]);
-    state.cards = cards;
+    state.cards = cards.map(Album.unpackMedia);
+    state.binaryStorage = !(await Album.supportsBlobs(state.db));
+    if (state.binaryStorage) {
+      byId("local-status").textContent = "В этом режиме браузер может удалить альбом после закрытия окна. Сохрани копию перед выходом.";
+    }
     if (!hasSeed && !cards.length) {
       state.cards = seed();
       await Album.writeStores(state.db, ["cards", "settings"], tx => {
@@ -967,15 +1451,7 @@ async function start() {
         tx.objectStore("settings").put(true, "seed");
       });
     }
-    if (last) {
-      if (["caption", "full", "pair", "custom"].includes(last.layout)) state.settings.layout = last.layout;
-      state.settings.paper = Album.paperChoice(last.paper);
-      state.settings.collage = last.collage ? Album.normalizeCollage(last.collage) : null;
-      if (typeof last.collageDragAny === "boolean") state.settings.collageDragAny = last.collageDragAny;
-      if (["auto", "portrait", "landscape"].includes(last.orientation)) state.settings.orientation = last.orientation;
-      if (last.filter === "printed") state.filter = last.filter;
-      state.selected = last.selected;
-    }
+    if (last) restoreEditor(last, state.cards);
   } catch (error) {
     console.error(error);
     state.db = null;
@@ -983,6 +1459,7 @@ async function start() {
     storageProblem();
   }
   sortCards();
+  state.examples = Boolean(current()?.demo) && hasPhotos();
   if (!inView().some(card => card.id === state.selected)) state.selected = inView()[0]?.id || null;
   refresh();
   byId("add-photos").disabled = false;
@@ -996,12 +1473,15 @@ async function start() {
 
 const mainPaper = CollageEditor.bindPalette(byId("palette"), paper => changeSettings({ paper }));
 const collageEditor = CollageEditor.mount({
-  getCards: () => state.cards,
+  getCards: catalog,
   getSelection: () => state.selected,
   getSettings: () => state.settings,
   titleFor,
   loadImage: sourceImage,
-  onApply: (collage, paper) => changeSettings({ layout: "custom", collage, paper }),
+  onApply: (collage, paper) => {
+    setTool(null);
+    changeSettings({ layout: "custom", collage, paper });
+  },
   onAddPhoto: async file => {
     const card = await Album.preparePhoto(file);
     await addCards([card]);

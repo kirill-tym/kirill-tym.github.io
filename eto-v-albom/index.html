@@ -2,23 +2,28 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="album-version" content="1.1.0">
-  <meta name="theme-color" content="#f8f5ee">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="album-version" content="2.0.0">
+  <meta name="theme-color" content="#fcfbf8">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
   <title>Это в альбом — фотодневник</title>
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="album.webmanifest">
+  <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/caveat-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="styles.css">
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
+  <script defer src="drive-settings.js"></script>
+  <script defer src="gift-share.js"></script>
   <script defer src="collage-editor.js"></script>
   <script defer src="updates.js"></script>
   <script defer src="app.js"></script>
 </head>
-<body>
+<body class="editor-page">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6m-5-9h.01"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -35,160 +40,206 @@
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6m8-6v6M4 11h16"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 9h3V6m7 9h-3v3M6.5 5.5 10 9m4 6 3.5 3.5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 2.4 8"/></symbol>
+    <symbol id="i-paper" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6h1m-1 3h2m-2 3h1m-1 3h2m-2 3h1"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10 3h4l.6 2.6 2 .9 2.3-1.2 2 3.5-1.9 1.8v2.8l1.9 1.8-2 3.5-2.3-1.2-2 .9L14 21h-4l-.6-2.6-2-.9-2.3 1.2-2-3.5 1.9-1.8v-2.8L3.1 8.8l2-3.5 2.3 1.2 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-album" viewBox="0 0 24 24"><rect x="3" y="7.5" width="18" height="13.5" rx="2.5"/><path d="M6 4.5h12M9 1.5h6M3 18l5-5 4 4 3-3 6 5M15 11h.01"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="6.5" height="6.5" rx="1"/><rect x="14.5" y="3" width="6.5" height="6.5" rx="1"/><rect x="3" y="14.5" width="6.5" height="6.5" rx="1"/><path d="M14.5 14.5h.01M18 14.5h3v3m-6.5 0V21H18m3 0h.01"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 14h18M14 3v11"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><path d="M2 19 7.5 5 13 19m-9.2-4.5h7.4M21 19v-9m0 4.5c0-6-6.4-6-6.4 0s6.4 6 6.4 0Z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M4 6a10 10 0 0 1 18 6c0 3-2 4-4 4h-1c-2 0-2.5 1.5-2 3 .5 2-1 3-3 3A10 10 0 0 1 4 6Z"/><path stroke-width="3" d="M6.5 12h.01m2.1-4.4h.01m4.9-1h.01m4 3.1h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 4v3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18m-13 0 1-3h6l1 3m-11 0 1 13q0 2 2 2h8q2 0 2-2l1-13m-9 4v7m4-7v7"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 32 30"><path stroke-width="2.8" d="M15 26C12 21 1 14 3.3 7.7 5.4 2 11.8 5.3 15 11 17.7 5 25.5-.1 28 5.2c3.7 6.7-9.6 18.6-13 21.4"/></symbol>
+    <symbol id="i-saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="m8 12 3 3 5.5-6"/></symbol>
   </svg>
-
   <header class="topbar">
     <div class="top-inner">
-      <a class="brand" href="#" aria-label="Это в альбом, главная">
-        <img class="brand-icon" src="data:image/png;base64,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" width="38" height="38" alt="">
-        <span>это в альбом<span class="brand-period">.</span></span>
-      </a>
+      <h1 class="brand"><img src="brand.svg" alt="" width="43" height="43">это в альбом<svg class="brand-heart" aria-hidden="true"><use href="#i-heart"/></svg></h1>
       <div class="top-actions">
-        <span class="local-status" id="local-status">Хранится на устройстве</span>
-        <button class="icon-button" id="open-help" type="button" aria-label="Как пользоваться" title="Как пользоваться"><svg><use href="#i-info"/></svg></button>
-        <button class="icon-button" id="open-settings" type="button" aria-label="Настройки" title="Настройки" aria-haspopup="dialog" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.6 2.6 2 .9 2.3-1.2 2 3.5-1.9 1.8v2.8l1.9 1.8-2 3.5-2.3-1.2-2 .9L14 21h-4l-.6-2.6-2-.9-2.3 1.2-2-3.5L5 13.4v-2.8L3.1 8.8l2-3.5 2.3 1.2 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/></svg>
-        </button>
-        <button class="icon-button" id="open-files" type="button" aria-label="Файлы альбома" title="Файлы альбома"><svg><use href="#i-dots"/></svg></button>
+        <button type="button" class="text-button my-album" id="open-album" aria-label="Мой альбом" aria-haspopup="dialog"><svg><use href="#i-album"/></svg><span>Мой альбом</span></button>
+        <button type="button" class="icon-button" id="open-files" aria-label="Настройки и файлы альбома" title="Настройки и файлы альбома" aria-haspopup="dialog"><svg><use href="#i-settings"/></svg></button>
+        <span class="divider"></span>
+        <button class="button dark" id="add-photos" type="button" aria-label="Добавить фото" disabled><svg><use href="#i-plus"/></svg><span>Добавить фото</span></button>
       </div>
     </div>
   </header>
-
+  <aside class="app-strip" id="update-strip" hidden>
+    <span role="status">Новая версия готова</span>
+    <button type="button" class="button compact secondary" id="apply-update">Обновить</button>
+  </aside>
   <main class="app" id="app">
-    <aside class="app-strip install-strip" id="install-strip" hidden>
-      <div>
-        <span>Установить на iPhone</span>
-        <p>В Safari нажми «Поделиться» → «На экран “Домой”» и включи «Открыть как веб-приложение».</p>
-      </div>
-      <button type="button" class="icon-button" id="dismiss-install" aria-label="Скрыть подсказку об установке">
-        <svg aria-hidden="true"><use href="#i-close"/></svg>
-      </button>
-    </aside>
-    <aside class="app-strip" id="update-strip" hidden>
-      <span role="status">Новая версия готова</span>
-      <button type="button" class="button secondary compact" id="apply-update">Обновить</button>
-    </aside>
-    <section class="intro" aria-labelledby="page-title">
-      <div>
-        <h1 id="page-title">Фотодневник<span>.</span></h1>
-        <p id="collection-count" aria-live="polite">Открываем альбом…</p>
-      </div>
-      <div class="intro-actions">
-        <button class="button secondary" id="open-batch" type="button" disabled><svg><use href="#i-print"/></svg>Что накопилось?</button>
-        <button class="button primary" id="add-photos" type="button" disabled><svg><use href="#i-plus"/></svg>Добавить фото</button>
-      </div>
-    </section>
-
     <div class="workspace">
-      <section class="panel gallery" aria-labelledby="gallery-title" id="gallery">
-        <div class="panel-heading">
-          <h2 id="gallery-title">Снимки</h2>
-          <button class="icon-button small" type="button" id="gallery-add" aria-label="Выбрать фото" title="Выбрать фото" disabled><svg><use href="#i-plus"/></svg></button>
-        </div>
-        <div class="tabs" role="group" aria-label="Статус снимков">
-          <button id="tab-pending" type="button" aria-pressed="true">К печати <span id="pending-count">0</span></button>
-          <button id="tab-printed" type="button" aria-pressed="false">Напечатано <span id="printed-count">0</span></button>
-        </div>
-        <div class="photo-list" id="photo-list"></div>
-        <div class="gallery-bottom">
-          <p id="gallery-note"></p>
-          <button class="text-button" id="clear-demo" type="button" hidden>Убрать примеры</button>
-        </div>
-      </section>
-
-      <section class="panel studio" aria-labelledby="studio-title">
-        <div class="panel-heading">
-          <h2 id="studio-title">Предпросмотр</h2>
-          <span class="paper-label" id="paper-label">100 × 148 мм</span>
-        </div>
+      <section class="studio" aria-label="Предпросмотр">
         <div class="mat" id="mat">
-          <div class="paper" id="paper" hidden>
-            <canvas id="preview" role="img" aria-label="Вид листа для печати"></canvas>
+          <div class="stage-actions">
+            <label class="sheet-size"><svg><use href="#i-paper"/></svg><span id="paper-label">100 × 148 мм</span><svg class="dropdown"><use href="#i-down"/></svg>
+              <select id="orientation" aria-label="Ориентация листа" title="Ориентация листа">
+                <option value="auto">Авто</option><option value="portrait">Вертикально</option><option value="landscape">Горизонтально</option>
+              </select>
+            </label>
+            <button type="button" class="icon-button" id="expand" title="Посмотреть крупнее" aria-label="Посмотреть крупнее" disabled><svg><use href="#i-full"/></svg></button>
           </div>
-          <div class="empty-preview" id="preview-empty">
-            <svg><use href="#i-photo"/></svg>
-            <p>Здесь появится лист</p>
+          <div class="print-area">
+            <button type="button" class="step prev" id="prev" aria-label="Предыдущее фото" hidden><svg><use href="#i-back"/></svg></button>
+            <div class="paper" id="paper" hidden>
+              <canvas id="preview" role="img" aria-label="Вид листа для печати"></canvas>
+              <span class="tape" aria-hidden="true"></span>
+            </div>
+            <button type="button" class="step next" id="next" aria-label="Следующее фото" hidden><svg><use href="#i-arrow"/></svg></button>
+            <div class="empty-preview" id="preview-empty" hidden>
+              <img src="brand.svg" alt="" width="84" height="84">
+              <h2 id="empty-title">Добавь первое фото</h2>
+              <button class="button dark" id="empty-add" type="button"><svg><use href="#i-plus"/></svg>Выбрать фото</button>
+              <button type="button" class="text-button" id="empty-switch" hidden></button>
+            </div>
+          </div>
+          <div class="studio-footer" id="studio-footer" hidden>
+            <span class="visually-hidden" id="preview-note"></span>
+            <div class="crop-tools" id="crop-tools">
+              <button type="button" class="icon-button" id="zoom-out" aria-label="Уменьшить" title="Уменьшить"><svg><use href="#i-minus"/></svg></button>
+              <input id="zoom" aria-label="Масштаб" type="range" min="1" max="2.5" value="1" step=".01">
+              <button type="button" class="icon-button" id="zoom-in" aria-label="Увеличить" title="Увеличить"><svg><use href="#i-plus"/></svg></button>
+              <output id="zoom-value" for="zoom">100%</output>
+              <span class="divider"></span>
+              <button class="icon-button" id="rotate-photo" type="button" title="Повернуть фото" aria-label="Повернуть фото"><svg><use href="#i-rotate"/></svg></button>
+              <button class="icon-button" id="fit" type="button" aria-pressed="false" aria-label="Вписать целиком" title="Вписать целиком"><svg><use href="#i-fit"/></svg></button>
+              <button class="icon-button" id="reset-crop" type="button" aria-label="Сбросить кадрирование" title="Сбросить кадрирование" hidden><svg><use href="#i-undo"/></svg></button>
+            </div>
+            <button class="button secondary edit-collage" type="button" id="edit-collage" hidden><svg><use href="#i-layout"/></svg>Изменить коллаж</button>
           </div>
         </div>
-        <div class="studio-footer" id="studio-footer" hidden>
-          <span id="preview-note">Перетащи фото, чтобы изменить кадр.</span>
-          <button class="text-button" id="rotate-photo" type="button"><svg><use href="#i-rotate"/></svg>Повернуть</button>
+        <div class="gallery" id="gallery" role="group" aria-label="Лента фотографий">
+          <div class="film" id="film">
+            <div class="photo-list" id="photo-list"></div>
+            <button type="button" id="gallery-add" aria-label="Добавить ещё фото" title="Добавить ещё фото" disabled><svg><use href="#i-plus"/></svg></button>
+          </div>
         </div>
       </section>
 
-      <section class="panel settings" aria-labelledby="settings-title">
+      <section class="settings" aria-labelledby="settings-title">
         <div class="panel-heading">
-          <h2 id="settings-title">Макет</h2>
-          <span class="settings-caption">Фотобумага 6″</span>
+          <h2 id="settings-title">Оформление</h2>
+          <button class="icon-button" type="button" id="more-photo" aria-label="Действия со снимком" title="Действия со снимком" aria-haspopup="dialog"><svg><use href="#i-dots"/></svg></button>
         </div>
         <fieldset id="editor" disabled>
-          <div class="layout-options" id="layout-options" role="group" aria-label="Макет листа">
-            <button class="layout-option" type="button" data-layout="full" aria-pressed="false"><span class="layout-glyph glyph-full"></span>На весь лист</button>
-            <button class="layout-option" type="button" data-layout="caption" aria-pressed="true"><span class="layout-glyph glyph-caption"></span>С подписью</button>
-            <button class="layout-option" type="button" data-layout="custom" aria-pressed="false" aria-haspopup="dialog"><span class="layout-glyph glyph-custom"></span>Кастомизация</button>
+          <div class="mobile-tools" aria-label="Инструменты" role="group">
+            <button type="button" data-tool="layout" aria-controls="layout-control" aria-expanded="false"><svg><use href="#i-layout"/></svg>Макет</button>
+            <button type="button" data-tool="caption" aria-controls="caption-block" aria-expanded="false"><svg><use href="#i-type"/></svg>Подпись</button>
+            <button type="button" data-tool="color" aria-controls="palette" aria-expanded="false"><svg><use href="#i-palette"/></svg>Бумага</button>
+            <button type="button" id="mobile-memory"><svg><use href="#i-qr"/></svg>QR-код</button>
           </div>
-          <div id="pair-options" hidden>
-            <label class="field-label" for="partner">Второй кадр</label>
-            <select id="partner"></select>
-          </div>
-          <p class="collage-summary" id="applied-collage" hidden></p>
-          <div id="photo-controls">
-            <div class="editor-grid">
-              <div>
-                <label class="field-label" for="orientation">Ориентация</label>
-                <select id="orientation">
-                  <option value="auto">Авто</option>
-                  <option value="portrait">Вертикально</option>
-                  <option value="landscape">Горизонтально</option>
-                </select>
+          <div class="tool-panels">
+            <div class="mobile-panel-head"><h3 id="tool-title">Макет</h3><button type="button" id="tool-close" class="text-button">Готово</button></div>
+            <div id="layout-control" data-panel="layout">
+              <div class="field-header"><span class="field-label" id="layout-label">Макет</span></div>
+              <div class="layout-options" id="layout-options" role="group" aria-labelledby="layout-label">
+                <button class="layout-option" type="button" data-layout="full" aria-pressed="false">
+                  <svg viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 26l7-8a2 2 0 0 1 3 0l6 7 3-3a2 2 0 0 1 3 0l4 5"/><circle cx="25" cy="12" r="3"/></svg>
+                  На весь лист
+                </button>
+                <button class="layout-option" type="button" data-layout="caption" aria-pressed="true">
+                  <svg viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><rect x="11" y="7" width="18" height="19" rx="1.5"/><circle cx="23.5" cy="12.5" r="1.45" fill="currentColor" stroke="none"/><path d="M11 21l5-5 5 5 3.5-3.5L29 22M15 31.5h10"/></svg>
+                  С подписью
+                </button>
+                <button class="layout-option" type="button" data-layout="custom" aria-pressed="false" aria-haspopup="dialog">
+                  <svg viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 23h26M20 23v14M7 19l7.5-8 6.5 7 5-5 7 7"/><circle cx="22.5" cy="9.5" r="1.3" fill="currentColor" stroke="none"/></svg>
+                  Коллаж
+                </button>
               </div>
-              <div>
-                <label class="field-label" for="fit">Кадрирование</label>
-                <select id="fit"><option value="cover">Заполнить</option><option value="contain">Целиком</option></select>
+              <div id="pair-options" hidden><label class="field-label" for="partner">Второй кадр</label><select id="partner"></select></div>
+              <p class="collage-summary" id="applied-collage" hidden></p>
+            </div>
+            <div id="photo-controls" data-panel="caption">
+              <div class="caption-block" id="caption-block">
+                <div class="field-header">
+                  <label class="field-label" for="caption">Подпись</label>
+                  <label class="font-select"><span id="font-name">Рукописный</span><svg class="dropdown"><use href="#i-down"/></svg>
+                    <select id="font" aria-label="Шрифт подписи"><option value="hand">Рукописный</option><option value="classic">Классический</option><option value="sans">Печатный</option></select>
+                  </label>
+                </div>
+                <textarea id="caption" rows="2" maxlength="120" placeholder="Что хочется запомнить?" aria-describedby="caption-note"></textarea>
+                <p id="caption-note" class="form-note" role="status" hidden></p>
+                <div class="date-row" id="date-row">
+                  <label class="date-field">
+                    <svg><use href="#i-calendar"/></svg><span id="date-text">Выбрать дату</span>
+                    <input id="photo-date" type="date" aria-label="Дата кадра">
+                  </label>
+                  <label class="checkbox"><span>На фото</span><input type="checkbox" class="switch" role="switch" aria-label="Показать дату на фото" id="date-visible" checked></label>
+                </div>
               </div>
             </div>
-            <label class="zoom-label" for="zoom"><span>Масштаб</span><output id="zoom-value" for="zoom">100%</output></label>
-            <input id="zoom" type="range" min="1" max="2.5" value="1" step=".01">
-            <div class="caption-block" id="caption-block">
-              <label class="field-label" for="caption">Подпись к кадру</label>
-              <textarea id="caption" rows="2" maxlength="120" placeholder="Что хочется помнить?"></textarea>
-              <div class="date-row" id="date-row">
-                <input id="photo-date" type="date" aria-label="Дата кадра">
-                <label class="checkbox"><input type="checkbox" id="date-visible" checked> На листе</label>
-              </div>
+            <div class="palette" data-panel="color" id="palette" role="group" aria-label="Цвет бумаги">
+              <span class="field-label">Цвет бумаги</span>
+              <button class="swatch white" type="button" data-paper="white" aria-pressed="true" title="Белый" aria-label="Белый фон"></button>
+              <button class="swatch cream" type="button" data-paper="cream" aria-pressed="false" title="Кремовый" aria-label="Кремовый фон"></button>
+              <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
+              <label class="custom-color" title="Свой цвет бумаги"><input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет бумаги"><svg><use href="#i-plus"/></svg></label>
             </div>
-          </div>
-          <div class="palette" id="palette" role="group" aria-label="Фон листа">
-            <span>Фон</span>
-            <button class="swatch white" type="button" data-paper="white" aria-pressed="false" title="Белый" aria-label="Белый фон"></button>
-            <button class="swatch cream" type="button" data-paper="cream" aria-pressed="true" title="Кремовый" aria-label="Кремовый фон"></button>
-            <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
-            <input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет фона" title="Свой цвет фона">
-          </div>
-          <button type="button" class="memory-button" id="open-memory">
-            <span class="memory-icon"><svg><use href="#i-envelope"/></svg></span>
-            <span><strong>Один кадр — две версии</strong><small id="memory-status">Воспоминание к фото</small></span>
-            <svg class="chevron"><use href="#i-arrow"/></svg>
-          </button>
-          <button type="button" class="button primary export-main" id="export-jpg"><svg><use href="#i-download"/></svg>Сохранить JPG</button>
-          <div class="export-secondary">
-            <button type="button" class="text-button" id="export-pdf">PDF</button>
-            <button type="button" class="text-button" id="print-one"><svg><use href="#i-print"/></svg>Печать</button>
-            <button type="button" class="text-button" id="toggle-printed"><svg><use href="#i-check"/></svg><span>Напечатано</span></button>
+            <button type="button" class="memory-button" id="open-memory" aria-haspopup="dialog">
+              <span class="memory-icon"><svg><use href="#i-qr"/></svg></span>
+              <span><strong>Послание по QR-коду</strong><small id="memory-status">Добавить голос или текст</small></span>
+              <svg class="chevron"><use href="#i-arrow"/></svg>
+            </button>
           </div>
         </fieldset>
+        <div class="output">
+          <div class="export-actions">
+            <button type="button" id="print-one" class="button primary" disabled><svg><use href="#i-print"/></svg>Печатать</button>
+            <button type="button" id="save-as" class="button secondary" aria-haspopup="dialog" disabled><svg><use href="#i-download"/></svg>Сохранить</button>
+            <button class="icon-button mobile-more" type="button" id="mobile-more" aria-label="Действия со снимком" aria-haspopup="dialog"><svg><use href="#i-dots"/></svg></button>
+          </div>
+          <button id="open-help" type="button" class="printer-note" aria-label="Как печатать на Xiaomi 1S"><span>Xiaomi Instant Photo Printer 1S</span><span>300 dpi</span><svg><use href="#i-info"/></svg></button>
+        </div>
       </section>
     </div>
-    <footer class="footer"><span>Xiaomi Instant Photo Printer 1S</span><span>JPG и PDF · 300 dpi</span></footer>
   </main>
 
+  <dialog id="album-dialog" class="dialog album-dialog" aria-labelledby="album-title">
+    <div class="dialog-head">
+      <div><h2 id="album-title">Мой альбом</h2><p id="collection-count" aria-live="polite"></p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="tabs" role="group" aria-label="Статус снимков">
+      <button id="tab-pending" type="button" aria-pressed="true">К печати <span id="pending-count">0</span></button>
+      <button id="tab-printed" type="button" aria-pressed="false">Напечатано <span id="printed-count">0</span></button>
+    </div>
+    <div class="album-photos" id="album-photos"></div>
+    <div class="gallery-bottom">
+      <p id="gallery-note"></p>
+      <button class="text-button" id="show-demo" type="button" hidden>Показать примеры</button>
+      <button class="text-button" id="clear-demo" type="button" hidden>Убрать примеры</button>
+    </div>
+    <div id="demo-confirm" hidden>
+      <p class="form-note">Примеры и все добавленные к ним записи исчезнут с устройства. Загруженные тобой снимки останутся.</p>
+      <p class="form-note" id="demo-links" hidden>QR-коды на примерах останутся активными. Чтобы закрыть доступ, сначала отключи ссылки в посланиях.</p>
+      <button type="button" class="button compact secondary danger" id="remove-examples">Убрать примеры</button>
+      <button type="button" class="text-button" id="cancel-examples">Отмена</button>
+    </div>
+    <div class="dialog-actions">
+      <button class="button primary" id="album-add" type="button"><svg><use href="#i-plus"/></svg>Добавить фото</button>
+      <button class="button secondary" id="open-batch" type="button" disabled><svg><use href="#i-print"/></svg>Печать нескольких</button>
+    </div>
+  </dialog>
+  <dialog class="dialog narrow" id="save-dialog" aria-labelledby="save-title">
+    <div class="dialog-head"><h2 id="save-title">Сохранить</h2><button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div>
+    <div class="menu-actions">
+      <button type="button" class="menu-item" id="export-jpg"><svg><use href="#i-photo"/></svg><span>Сохранить JPG<small id="jpeg-size">Изображение · 300 dpi</small></span><svg><use href="#i-download"/></svg></button>
+      <button type="button" class="menu-item" id="export-pdf"><svg><use href="#i-paper"/></svg><span>Сохранить PDF<small id="pdf-size">Лист для печати</small></span><svg><use href="#i-download"/></svg></button>
+    </div>
+  </dialog>
   <dialog id="collage-dialog" class="dialog collage-dialog" aria-labelledby="collage-title">
     <div class="dialog-head collage-head">
-      <div><h2 id="collage-title">Кастомизация</h2><p>Собери коллаж для печати</p></div>
+      <div><h2 id="collage-title">Коллаж</h2></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть редактор коллажа"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="collage-workbench">
-      <section class="collage-controls" aria-labelledby="collage-layout-title">
+      <section class="collage-controls" id="collage-controls" aria-labelledby="collage-layout-title">
         <h3 id="collage-layout-title">Раскладка</h3>
         <p class="field-label" id="collage-count-label">Количество секций</p>
         <div class="collage-counts" id="collage-counts" role="group" aria-labelledby="collage-count-label"></div>
@@ -233,6 +284,10 @@
         <p class="form-note collage-stage-note" id="collage-stage-note">Нажми на секцию для выбора. Перетащи фото, чтобы сместить кадр.</p>
       </section>
 
+      <div class="collage-tabs" role="group" aria-label="Инструменты коллажа">
+        <button type="button" aria-controls="collage-controls" aria-pressed="true" id="show-layout">Макет</button>
+        <button type="button" aria-controls="collage-inspector" aria-pressed="false" id="show-inspector">Секция 1</button>
+      </div>
       <section class="collage-inspector" id="collage-inspector" aria-labelledby="collage-slot-title">
         <h3 id="collage-slot-title">Секция 1</h3>
         <div class="collage-slots" id="collage-slots" role="group" aria-label="Выбор секции"></div>
@@ -276,13 +331,14 @@
 
   <dialog id="batch-dialog" class="dialog" aria-labelledby="batch-title">
     <div class="dialog-head">
-      <div><h2 id="batch-title">Что накопилось?</h2><p>Выбери кадры, которые хочешь вклеить.</p></div>
+      <div><h2 id="batch-title">Печать нескольких фото</h2><p>Выбери, какие снимки отправить на печать.</p></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="batch-controls">
       <div><label class="field-label" for="batch-period">Период</label><select id="batch-period"><option value="all">Все даты</option></select></div>
       <div><label class="field-label" for="batch-layout">Макет</label><select id="batch-layout"><option value="caption">С подписью</option><option value="full">На весь лист</option><option value="pair">Два фото</option></select></div>
     </div>
+    <button class="text-button" type="button" id="batch-select"></button>
     <div class="batch-list" id="batch-list"></div>
     <p class="batch-summary" id="batch-summary" aria-live="polite"></p>
     <div class="dialog-actions">
@@ -292,98 +348,135 @@
     </div>
   </dialog>
 
-  <dialog id="memory-dialog" class="dialog" aria-labelledby="memory-title">
+
+  <dialog id="memory-dialog" class="dialog memory-dialog" aria-labelledby="memory-title">
     <div class="dialog-head">
-      <div><h2 id="memory-title">Один кадр — две версии</h2><p id="memory-card-name"></p></div>
+      <div><h2 id="memory-title">Послание по QR-коду</h2><p id="memory-card-name"></p></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="memory-cover">
       <img id="memory-preview" alt="">
       <div>
-        <label class="field-label" for="my-memory">Как я помню этот день</label>
-        <textarea id="my-memory" rows="3" maxlength="1800" placeholder="Сначала запиши, что запомнилось тебе."></textarea>
-        <button class="button primary" type="button" id="reveal-memory" disabled><svg><use href="#i-envelope"/></svg>Открыть вторую версию</button>
+        <label class="field-label" id="message-label" for="my-memory">Твоё послание</label>
+        <textarea id="my-memory" rows="3" maxlength="1800" placeholder="Что осталось за кадром?"></textarea>
+        <button class="button secondary compact" type="button" id="reveal-memory" disabled><svg><use href="#i-envelope"/></svg>Открыть вторую версию</button>
       </div>
     </div>
     <div class="revealed" id="revealed" hidden>
       <h3>Вторая версия</h3>
       <p id="revealed-copy"></p>
-      <audio id="revealed-audio" controls hidden></audio>
       <a id="revealed-link" target="_blank" rel="noopener noreferrer" hidden>Открыть историю по ссылке</a>
     </div>
-    <details class="memory-details" id="memory-details">
-      <summary>Подготовить сюрприз</summary>
-      <label class="field-label" for="other-memory">Вторая версия воспоминания</label>
-      <textarea id="other-memory" rows="3" maxlength="1800" placeholder="А вот что тогда запомнилось мне…"></textarea>
+    <div class="recording-tools" id="recording-tools">
       <div class="audio-actions">
-        <button class="button secondary compact" type="button" id="attach-audio">Добавить аудиофайл</button>
-        <button class="button secondary compact" type="button" id="record-audio" hidden>Записать голос</button>
-        <button class="text-button" type="button" id="remove-audio" hidden>Убрать аудио</button>
+        <button class="button secondary compact" type="button" id="record-audio" hidden><svg><use href="#i-mic"/></svg><span>Записать голос</span></button>
+        <button class="text-button" type="button" id="attach-audio"><svg><use href="#i-plus"/></svg>Аудиофайл</button>
       </div>
-      <p class="form-note" id="audio-name"></p>
-      <label class="field-label" for="memory-url">Ссылка для QR на отпечатке</label>
-      <input type="url" id="memory-url" placeholder="https://…" maxlength="360" inputmode="url">
-      <p class="form-note" id="url-note">QR появится в макетах с подписью. Открой доступ к записи получателю ссылки.</p>
-      <div class="dialog-actions"><button class="button secondary" type="button" id="export-gift" disabled><svg><use href="#i-share"/></svg>Сохранить карточку-сюрприз</button></div>
+      <p class="form-note" id="audio-name" role="status"></p>
+      <audio id="revealed-audio" controls preload="metadata" hidden></audio>
+      <div class="audio-actions" id="audio-manage" hidden>
+        <button class="text-button" type="button" id="download-audio" hidden>Скачать запись</button>
+        <button class="text-button danger" type="button" id="remove-audio" hidden>Убрать аудио</button>
+      </div>
+    </div>
+    <button class="text-button" type="button" id="author-tools" hidden>Редактировать послание</button>
+    <div class="gift-sharing" id="gift-sharing">
+      <div class="gift-result" id="gift-result" hidden>
+        <canvas id="gift-qr" width="320" height="320" role="img" aria-label="QR-код послания"></canvas>
+        <div>
+          <a class="button secondary compact" id="gift-open" target="_blank" rel="noopener noreferrer">Открыть карточку</a>
+          <button class="text-button danger" type="button" id="gift-revoke">Отключить ссылку</button>
+        </div>
+      </div>
+      <div id="revoke-confirm" hidden>
+        <p class="form-note">Все отпечатки с этим QR-кодом перестанут открывать карточку.</p>
+        <button class="button compact secondary danger" type="button" id="revoke-now">Отключить</button>
+        <button class="text-button" type="button" id="cancel-revoke">Отмена</button>
+      </div>
+      <p class="form-note">Весь снимок без обрезки, текст и звук сохранятся на Google Диске в зашифрованном виде. Любой, у кого есть QR-код или ссылка, сможет открыть их без входа. <a href="privacy.html" target="_blank" rel="noopener">Подробнее</a></p>
+      <p class="form-note" id="gift-status" role="status"></p>
+      <button class="button primary" type="button" id="share-gift">Добавить QR на фото</button>
+    </div>
+    <details class="memory-details" id="memory-details">
+      <summary>Две версии одного дня</summary>
+      <p class="form-note">В файле-сюрпризе получатель сначала запишет своё воспоминание, потом увидит твоё. По QR-коду оба текста видны сразу.</p>
+      <label class="field-label" for="other-memory">Вторая версия</label>
+      <textarea id="other-memory" rows="3" maxlength="1800" placeholder="А вот что запомнилось мне…"></textarea>
+      <button class="button secondary compact" type="button" id="export-gift" disabled>Сохранить файл-сюрприз</button>
+    </details>
+    <details class="memory-manual-link" id="memory-manual-link">
+      <summary>Своя ссылка на аудио или видео</summary>
+      <form id="memory-qr-form" novalidate>
+        <label class="field-label" for="memory-url">HTTPS-ссылка</label>
+        <input type="url" id="memory-url" placeholder="https://…" maxlength="360" inputmode="url" aria-describedby="url-note">
+        <div class="audio-actions">
+          <button class="button secondary compact" type="submit" id="memory-add-qr">Сохранить ссылку</button>
+          <button class="text-button danger" type="button" id="memory-remove-qr" hidden>Убрать ссылку</button>
+        </div>
+        <p class="form-note" id="url-note" role="status"></p>
+      </form>
     </details>
   </dialog>
 
-  <dialog id="settings-dialog" class="dialog narrow" aria-labelledby="preferences-title">
+  <dialog id="actions-dialog" class="dialog narrow" aria-labelledby="actions-title">
     <div class="dialog-head">
-      <h2 id="preferences-title">Настройки</h2>
-      <button type="button" class="icon-button" data-close aria-label="Закрыть настройки"><svg><use href="#i-close"/></svg></button>
-    </div>
-    <fieldset class="drag-mode">
-      <legend class="field-label">Перетаскивание фото в коллаже</legend>
-      <div class="drag-mode-options">
-        <span aria-hidden="true">Только выбранная</span>
-        <input class="drag-mode-switch" id="collage-drag-any" type="checkbox" role="switch" aria-label="Перетаскивать фото в любой секции" checked>
-        <span aria-hidden="true">Любая секция</span>
-      </div>
-    </fieldset>
-    <div class="dialog-actions">
-      <button type="button" class="button secondary" id="reset-settings">Сбросить настройки</button>
-    </div>
-    <p class="form-note" id="settings-status" role="status"></p>
-  </dialog>
-
-  <dialog id="files-dialog" class="dialog narrow" aria-labelledby="files-title">
-    <div class="dialog-head">
-      <div><h2 id="files-title">Файлы альбома</h2><p>Снимки и заметки хранятся в этом браузере.</p></div>
+      <div><h2 id="actions-title">Снимок</h2><p id="action-name"></p></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="menu-actions">
-      <button class="button secondary" type="button" id="export-backup"><svg><use href="#i-download"/></svg>Сохранить копию альбома</button>
-      <button class="button secondary" type="button" id="import-backup"><svg><use href="#i-plus"/></svg>Импортировать альбом или карточку</button>
-      <button class="text-button danger" type="button" id="remove-photo">Убрать выбранный кадр</button>
+      <button type="button" class="menu-item" id="toggle-printed"><svg><use href="#i-check"/></svg><span>Отметить напечатанным</span></button>
+      <button class="menu-item" id="action-qr" type="button"><svg><use href="#i-qr"/></svg>Послание по QR-коду</button>
+      <button class="menu-item danger" type="button" id="remove-photo"><svg><use href="#i-trash"/></svg>Удалить снимок</button>
       <div id="delete-confirm" hidden>
-        <p class="form-note">Кадр и записанные к нему воспоминания будут удалены из альбома.</p>
-        <button class="button secondary compact" type="button" id="delete-now">Убрать кадр</button>
+        <p class="form-note" id="delete-note">Фото и все записи к нему будут удалены с устройства.</p>
+        <button class="button secondary compact danger" type="button" id="delete-now">Удалить</button>
         <button class="text-button" type="button" id="cancel-delete">Отмена</button>
       </div>
     </div>
+  </dialog>
+  <dialog id="files-dialog" class="dialog narrow" aria-labelledby="files-title">
+    <div class="dialog-head">
+      <h2 id="files-title">Настройки</h2>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть настройки"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="storage"><svg><use href="#i-lock"/></svg><p id="local-status">Альбом хранится в этом браузере. Перед очисткой данных или сменой телефона сохрани копию.</p></div>
+    <div class="menu-actions">
+      <button class="menu-item" type="button" id="export-backup"><svg><use href="#i-download"/></svg>Сохранить копию альбома</button>
+      <button class="menu-item" type="button" id="import-backup"><svg><use href="#i-plus"/></svg>Импортировать альбом или карточку</button>
+      <button class="menu-item" id="open-settings" type="button" aria-expanded="false" aria-controls="drag-panel"><svg><use href="#i-layout"/></svg>Перетаскивание в коллаже<svg class="dropdown"><use href="#i-down"/></svg></button>
+      <div id="drag-panel" hidden>
+        <label class="checkbox"><span>Можно двигать фото в любой секции</span><input class="switch" id="collage-drag-any" type="checkbox" role="switch" checked></label>
+        <button type="button" class="text-button" id="reset-settings">Сбросить настройки</button>
+        <p class="form-note" id="settings-status" role="status"></p>
+      </div>
+      <button type="button" class="menu-item" id="help-settings"><svg><use href="#i-info"/></svg>Как печатать на Xiaomi 1S</button>
+    </div>
+    <aside class="app-strip install-strip" id="install-strip" hidden>
+      <div><strong>Установить на iPhone</strong><p>В Safari выбери «Поделиться» → «На экран “Домой”» и включи «Открыть как веб-приложение».</p></div>
+      <button type="button" class="icon-button" id="dismiss-install" aria-label="Скрыть подсказку"><svg><use href="#i-close"/></svg></button>
+    </aside>
     <div class="version-panel">
       <strong id="release-version"></strong>
       <p class="form-note" id="release-status" aria-live="polite"></p>
       <button type="button" class="text-button" id="check-update" hidden disabled>Проверить обновления</button>
+      <a href="privacy.html" class="text-button" target="_blank" rel="noopener">Конфиденциальность</a>
     </div>
   </dialog>
-
   <dialog id="help-dialog" class="dialog narrow" aria-labelledby="help-title">
     <div class="dialog-head">
-      <div><h2 id="help-title">Печать на Xiaomi 1S</h2><p>Фотобумага 6″ · 100 × 148 мм</p></div>
+      <div><h2 id="help-title">Печать на Xiaomi 1S</h2><p>Фотобумага 6″ · 100 × 148 мм · 300 dpi</p></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
     </div>
     <ol class="help-list">
-      <li>Добавь фото, выбери макет и проверь, что видно на листе.</li>
-      <li>На iPhone нажми «Печать», затем «Поделиться для печати» и выбери «Печать» в системном меню. На Mac открой меню печати из приложения.</li>
-      <li>В меню AirPrint выбери бумагу 4 × 6″ и проверь системный предпросмотр. После печати отметь кадр в альбоме.</li>
+      <li>Подключи телефон или Mac к той же сети Wi-Fi, что и принтер.</li>
+      <li>Выбери фото и макет. Кадр можно сдвинуть пальцем и увеличить. Для нескольких листов открой «Мой альбом» → «Печать нескольких».</li>
+      <li>Нажми «Печатать». На iPhone выбери «Поделиться для печати» → «Печать». На Mac открой системное меню печати.</li>
+      <li>Выбери Xiaomi, проверь размер бумаги 4 × 6″ и границы фото в предпросмотре. После печати отметь снимок через «•••».</li>
     </ol>
   </dialog>
-
   <dialog id="print-dialog" class="dialog narrow" aria-labelledby="print-title">
     <div class="dialog-head">
-      <div><h2 id="print-title">Листы для печати</h2><p id="print-description"></p></div>
+      <div><h2 id="print-title">Печать</h2><p id="print-description"></p></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="dialog-actions">
@@ -393,7 +486,10 @@
     </div>
     <p class="form-note" id="print-note" hidden></p>
   </dialog>
-
+  <dialog id="large-dialog" class="large-dialog" aria-label="Предпросмотр листа">
+    <button type="button" class="icon-button" data-close aria-label="Закрыть предпросмотр"><svg><use href="#i-close"/></svg></button>
+    <canvas id="large-preview" role="img" aria-label="Отпечаток"></canvas>
+  </dialog>
   <input type="file" id="photo-input" accept="image/*,.heic,.heif" multiple hidden>
   <input type="file" id="audio-input" accept="audio/*,.m4a,.mp3,.webm,.ogg,.wav" hidden>
   <input type="file" id="backup-input" accept=".json,application/json" hidden>

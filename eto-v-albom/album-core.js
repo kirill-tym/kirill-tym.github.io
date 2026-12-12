@@ -5,9 +5,11 @@ const Album = (() => {
   const MM_PER_INCH = 25.4;
   const PAPER_MM = [100, 148];
   const PAPER_COLORS = { white: "#ffffff", cream: "#fff4e3", rose: "#f6e2de" };
+  const captionStyle = value => ["hand", "classic", "sans"].includes(value) ? value : "legacy";
   const HEX_COLOR = /^#[0-9a-f]{6}$/i;
   const AUDIO_LIMIT = 15 * 1024 * 1024;
   const ARCHIVE_LIMIT = 160 * 1024 * 1024;
+  const driveGiftHash = /^#v2\.([A-Za-z0-9_-]{10,100})\.([A-Za-z0-9_-]{43})(?:\.([A-Za-z0-9_-]{5,100}))?$/;
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
   const toPixels = mm => Math.round(mm * DPI / MM_PER_INCH);
   const toPt = mm => (mm * 72 / MM_PER_INCH).toFixed(5);
@@ -49,6 +51,14 @@ const Album = (() => {
       if (url.protocol === "https:" && !url.username && !url.password && url.href.length <= 360) return url.href;
     } catch {}
     return "";
+  }
+
+  function cleanGiftLink(value) {
+    const link = cleanLink(value);
+    if (!link) return "";
+    const url = new URL(link);
+    const valid = /^#v1\.(?:[ap]_)?[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(url.hash) || driveGiftHash.test(url.hash);
+    return url.pathname.endsWith("/gift.html") && valid ? link : "";
   }
 
   function makeCard(values = {}) {
@@ -257,7 +267,7 @@ const Album = (() => {
     const { date = localDate(new Date(file.lastModified || Date.now())), time = "" } = jpegExifTimestamp(exif);
     return makeCard({
       image: normalized, thumbnail, width, height, date, time,
-      name: file.name.replace(/\.[^.]+$/, "").slice(0, 100) || "Фото"
+      name: file.name.replace(/\.[^.]+$/, "").slice(0, 100) || "Фото", captionStyle: "hand"
     });
   }
 
@@ -288,10 +298,46 @@ const Album = (() => {
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(names, "readwrite");
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
+      transaction.onerror = event => reject(event.target.error || transaction.error || new Error("Не удалось записать данные альбома."));
       transaction.onabort = () => reject(transaction.error || new Error("Сохранение отменено."));
       callback(transaction);
     });
+  }
+
+  // WebKit sometimes accepts ordinary IndexedDB values but rejects Blob storage
+  // in temporary browsing sessions. Probe once, without retaining a test record.
+  async function supportsBlobs(db) {
+    try {
+      await writeStores(db, ["settings"], tx => {
+        const store = tx.objectStore("settings");
+        store.put(new Blob(["1"]), "media-probe");
+        store.delete("media-probe");
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const mediaKeys = ["image", "thumbnail", "audio"];
+  const cachedBytes = new WeakMap();
+  async function packMedia(card) {
+    const packed = { ...card };
+    for (const key of mediaKeys) {
+      const blob = card[key];
+      if (!(blob instanceof Blob)) continue;
+      if (!cachedBytes.has(blob)) cachedBytes.set(blob, blob.arrayBuffer());
+      packed[key] = { bytes: await cachedBytes.get(blob), type: blob.type };
+    }
+    return packed;
+  }
+
+  function unpackMedia(card) {
+    for (const key of mediaKeys) {
+      const media = card[key];
+      if (media?.bytes instanceof ArrayBuffer) card[key] = new Blob([media.bytes], { type: media.type });
+    }
+    return card;
   }
 
   function fitImage(card, image, frame) {
@@ -359,23 +405,51 @@ const Album = (() => {
     return lines;
   }
 
-  function drawQR(context, link, box) {
+  // Reuse the module grid during zooming and dragging. The cache fits a full collage.
+  const qrGrids = new Map();
+  function qrGrid(link) {
+    if (qrGrids.has(link)) return qrGrids.get(link);
     const qr = qrcode(0, "M");
     qr.addData(link, "Byte");
     qr.make();
     const count = qr.getModuleCount();
-    const scale = Math.floor(box.size / (count + 8));
-    const width = (count + 8) * scale;
-    const x = Math.round(box.x + (box.size - width) / 2);
-    const y = Math.round(box.y + (box.size - width) / 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = count + 8;
+    const context = canvas.getContext("2d", { alpha: false });
     context.fillStyle = "#fff";
-    context.fillRect(x, y, width, width);
+    context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = "#141310";
     for (let row = 0; row < count; row++) {
       for (let column = 0; column < count; column++) {
-        if (qr.isDark(row, column)) context.fillRect(x + (column + 4) * scale, y + (row + 4) * scale, scale, scale);
+        if (qr.isDark(row, column)) context.fillRect(column + 4, row + 4, 1, 1);
       }
     }
+    if (qrGrids.size >= 12) qrGrids.delete(qrGrids.keys().next().value);
+    qrGrids.set(link, canvas);
+    return canvas;
+  }
+
+  function drawQR(context, link, box) {
+    const grid = qrGrid(link);
+    const width = grid.width * Math.floor(box.size / grid.width);
+    const x = Math.round(box.x + (box.size - width) / 2);
+    const y = Math.round(box.y + (box.size - width) / 2);
+    context.save();
+    context.imageSmoothingEnabled = false;
+    context.drawImage(grid, x, y, width, width);
+    context.restore();
+  }
+
+  function drawGiftQR(context, card, frame) {
+    const link = cleanGiftLink(card?.giftLink) || cleanLink(card?.audioLink);
+    if (!link) return;
+    const margin = Math.min(toPixels(3.5), Math.round(Math.min(frame.width, frame.height) * .065));
+    const size = Math.min(228, frame.width - 2 * margin, frame.height - 2 * margin);
+    drawQR(context, link, {
+      x: frame.x + frame.width - margin - size,
+      y: frame.y + frame.height - margin - size,
+      size
+    });
   }
 
   const dateFontSize = font => Math.min(31, Math.round(font * .69));
@@ -384,7 +458,7 @@ const Album = (() => {
     font, qrSize, maxLines, color = "#3f2d24", dateColor = "#6b5a4c",
     dateText = card.showDate ? formatDate(card.date) : ""
   }) {
-    const cardLink = cleanLink(card.audioLink);
+    const cardLink = cleanGiftLink(card.giftLink) || cleanLink(card.audioLink);
     const qrWidth = cardLink ? qrSize + 24 : 0;
     context.textBaseline = "top";
     context.fillStyle = color;
@@ -442,13 +516,15 @@ const Album = (() => {
       const dateHeight = dateText ? dateFontSize(font) * 1.2 + (caption ? 11 : 1) : 0;
       const textHeight = caption || dateText ? Math.ceil(captionHeight + dateHeight + textPadding * 2) : 0;
       const imageHeight = section.height - textHeight;
+      const frame = { ...section, height: imageHeight };
       const photo = card && images[index] ? drawPhoto(ctx, images[index], {
         ...card,
         fit: slot?.fit ?? card.fit,
         zoom: slot?.zoom ?? card.zoom,
         cropX: slot?.cropX ?? card.cropX,
         cropY: slot?.cropY ?? card.cropY
-      }, { ...section, height: imageHeight }, background) : null;
+      }, frame, background) : null;
+      if (photo) drawGiftQR(ctx, card, frame);
       if (caption || dateText) {
         drawCaption(ctx, { caption }, {
           x: x + inset, y: y + imageHeight + textPadding, width: section.width - 2 * inset
@@ -456,6 +532,63 @@ const Album = (() => {
       }
       return { ...section, photo };
     });
+  }
+
+  // Old sheets keep their layout until a type style is chosen explicitly.
+  // All sizes are in print pixels. The browser only scales the finished canvas.
+  function drawInscription(ctx, card, area, background) {
+    const style = captionStyle(card.captionStyle);
+    const link = cleanGiftLink(card.giftLink) || cleanLink(card.audioLink);
+    const qrSize = link ? Math.min(232, area.height - 12) : 0;
+    const room = area.width - (link ? qrSize + 32 : 0);
+    const date = card.showDate && formatDate(card.date);
+    const dateSpace = date ? 48 : 0;
+    const maxHeight = area.height - dateSpace - 19;
+    const caption = card.caption.trim();
+    const hand = style === "hand";
+    const family = hand ? 'Caveat, cursive' : style === "classic" ? 'Literata, Georgia, serif' : 'Manrope, sans-serif';
+    const ink = captionColors(background).color === "#ffffff" ? "#fff" :
+      Object.values(PAPER_COLORS).includes(background) ? "#302a25" : "#000";
+    let size = hand ? 92 : 61;
+    let lines = [];
+    let step = 0;
+    let clipped = false;
+    ctx.save();
+    if (caption) {
+      for (; size >= 28; size -= 3) {
+        ctx.font = (hand ? "530 " : "550 ") + size + "px " + family;
+        step = Math.ceil(size * (hand ? 1.09 : 1.31));
+        lines = wrappedText(ctx, caption, room - 15);
+        if (step * lines.length <= maxHeight) break;
+      }
+      const maxLines = Math.max(1, Math.floor(maxHeight / step));
+      if (lines.length > maxLines) {
+        clipped = true;
+        lines = lines.slice(0, maxLines);
+        const last = Array.from(lines.pop());
+        while (last.length && ctx.measureText(last.join("") + "…").width > room - 15) last.pop();
+        lines.push(last.join("") + "…");
+      }
+    }
+    const center = area.x + room / 2;
+    let y = area.y + (area.height - (lines.length * step + dateSpace)) / 2;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = ink;
+    for (const line of lines) {
+      ctx.fillText(line, center, y + step / 2, room);
+      y += step;
+    }
+    if (date) {
+      ctx.globalAlpha = .76;
+      ctx.font = "540 34px Manrope, sans-serif";
+      ctx.fillText(date, center, y + (lines.length ? 33 : 24), room);
+    }
+    ctx.restore();
+    if (link) drawQR(ctx, link, {
+      size: qrSize, x: area.x + area.width - qrSize, y: area.y + (area.height - qrSize) / 2
+    });
+    return clipped;
   }
 
   function drawPage(canvas, cards, images, settings) {
@@ -475,11 +608,15 @@ const Album = (() => {
       return { ...size, sections: drawCollage(ctx, cards, images, settings.collage, size, background) };
     }
     let primary;
-    const pad = toPixels(5.7);
+    let clipped = false;
+    const styled = settings.layout === "caption" && captionStyle(cards[0].captionStyle) !== "legacy";
+    const pad = toPixels(styled ? 4.6 : 5.7);
     const photoWidth = width - 2 * pad;
     const colors = HEX_COLOR.test(settings.paper) ? captionColors(background) : {};
     if (settings.layout === "full") {
-      primary = drawPhoto(ctx, images[0], cards[0], { x: 0, y: 0, width, height });
+      const frame = { x: 0, y: 0, width, height };
+      primary = drawPhoto(ctx, images[0], cards[0], frame);
+      drawGiftQR(ctx, cards[0], frame);
     } else if (settings.layout === "pair") {
       const mid = Math.round(height / 2);
       const photoHeight = mid - pad * 2 - 145;
@@ -499,13 +636,21 @@ const Album = (() => {
         ctx.stroke();
         ctx.setLineDash([]);
       }
+    } else if (styled) {
+      const photoBottom = height - (landscape ? 298 : 322);
+      primary = drawPhoto(ctx, images[0], cards[0], {
+        x: pad, y: pad, width: photoWidth, height: photoBottom - pad
+      }, background);
+      clipped = drawInscription(ctx, cards[0], {
+        x: pad, y: photoBottom, width: photoWidth, height: height - photoBottom - 16
+      }, background);
     } else {
       const photoHeight = Math.round(height * (landscape ? .715 : .79)) - pad;
       primary = drawPhoto(ctx, images[0], cards[0], { x: pad, y: pad, width: photoWidth, height: photoHeight });
       drawCaption(ctx, cards[0], { x: pad, y: pad + photoHeight + 37, width: photoWidth },
         { font: 51, qrSize: 208, maxLines: landscape ? 2 : 3, ...colors });
     }
-    return { ...size, primary };
+    return { ...size, primary, clipped };
   }
 
   async function pdfFromPages(pages) {
@@ -565,7 +710,7 @@ const Album = (() => {
     if (typeof data !== "string" || data.length > Math.ceil(sizeLimit * 4 / 3) + 120) {
       throw new Error("Медиафайл в альбоме слишком большой или повреждён.");
     }
-    const match = /^data:([^;,]+)(?:;codecs=[^;,]+)?;base64,([A-Za-z0-9+/=]+)$/.exec(data);
+    const match = /^data:([^;,]+)(?:;\s*codecs=[^;,]+)?;base64,([A-Za-z0-9+/=]+)$/.exec(data);
     if (!match || !typePattern.test(match[1])) throw new Error("Неподдерживаемый формат внутри альбома.");
     const decoded = atob(match[2]);
     if (decoded.length > sizeLimit) throw new Error("Медиафайл в альбоме слишком большой.");
@@ -573,7 +718,7 @@ const Album = (() => {
     return new Blob([bytes], { type: match[1] });
   }
 
-  async function encodeArchive(cards, gift = false) {
+  async function encodeArchive(cards, gift = false, editor = null) {
     let totalSize = 0;
     const entries = [];
     for (const card of cards) {
@@ -585,16 +730,19 @@ const Album = (() => {
       if (totalSize * 4 / 3 > ARCHIVE_LIMIT - 1024 * 1024) {
         throw new Error("Копия получается больше 160 МБ.");
       }
-      const { src, demo, ...entry } = card;
+      const { src, demo, pendingGiftLink, giftLink, ...entry } = card;
       entries.push({
         ...entry,
+        ...(!gift && cleanGiftLink(giftLink) ? { giftLink } : {}),
         image: await blobToData(image),
         thumbnail: card.thumbnail ? await blobToData(card.thumbnail) : null,
         audio: card.audio ? await blobToData(card.audio) : null,
         ...(gift ? { id: newId(), myMemory: "", revealed: false, printed: false } : {})
       });
     }
-    return new Blob([JSON.stringify({ format: "eto-v-albom", version: 1, gift, cards: entries })], { type: "application/json" });
+    const data = { format: "eto-v-albom", version: 1, gift, cards: entries };
+    if (!gift && editor) data.editor = editor;
+    return new Blob([JSON.stringify(data)], { type: "application/json" });
   }
 
   async function decodeArchive(file) {
@@ -620,20 +768,25 @@ const Album = (() => {
         added: safeNumber(item.added, 0, 8640000000000000, Date.now()),
         thumbnail: item.thumbnail ? dataToBlob(item.thumbnail, jpeg, 1024 * 1024) : null,
         name: str(item.name, 100) || "Фото", date: validDate(item.date) ? item.date : "", time: cleanTime(item.time),
-        caption: str(item.caption, 120), myMemory: str(item.myMemory, 1800), otherMemory: str(item.otherMemory, 1800),
-        audio: item.audio ? dataToBlob(item.audio, /^(audio\/[\w.+-]+|video\/webm|application\/ogg)$/, AUDIO_LIMIT) : null,
-        audioName: str(item.audioName, 100), audioLink: cleanLink(item.audioLink),
+        caption: str(item.caption, 120), captionStyle: captionStyle(item.captionStyle),
+        myMemory: str(item.myMemory, 1800), otherMemory: str(item.otherMemory, 1800),
+        audio: item.audio ? dataToBlob(item.audio, /^(audio\/[\w.+-]+|video\/(?:mp4|webm)|application\/ogg)$/, AUDIO_LIMIT) : null,
+        audioName: str(item.audioName, 100), audioLink: cleanLink(item.audioLink), giftLink: cleanGiftLink(item.giftLink),
+        surprise: data.gift === true || item.surprise === true, giftChanged: item.giftChanged === true,
         revealed: item.revealed === true && !!str(item.myMemory, 1800).trim(), printed: item.printed === true, showDate: item.showDate !== false,
         rotate: Math.round(safeNumber(item.rotate, 0, 3, 0)), zoom: safeNumber(item.zoom, 1, 2.5, 1),
         cropX: safeNumber(item.cropX, -1, 1, 0), cropY: safeNumber(item.cropY, -1, 1, 0),
         fit: item.fit === "contain" ? "contain" : "cover"
       }));
     }
-    return { cards, gift: data.gift === true };
+    const gift = data.gift === true;
+    const editor = !gift && data.editor && typeof data.editor === "object" && !Array.isArray(data.editor)
+      ? data.editor : null;
+    return { cards, gift, editor };
   }
 
-  return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, makeCard, preparePhoto, isAppleMobile,
-    collageTemplates, collageTemplate, normalizeCollage, paperChoice, paperColor,
+  return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
+    collageTemplates, collageTemplate, normalizeCollage, paperChoice, paperColor, captionStyle,
     getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, cropAfterDrag,
-    pdfFromPages, encodeArchive, decodeArchive };
+    supportsBlobs, packMedia, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
 })();

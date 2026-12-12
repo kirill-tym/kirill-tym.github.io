@@ -2,6 +2,23 @@
 #open-studio { color:var(--accent-dark); font-weight:800; padding-inline:8px; border-radius:30px }
 #open-studio svg { width:23px; height:23px }
 #open-studio:hover { background:var(--tint) }
+.edition-note { align-self:center; color:var(--accent-dark); font:550 22px/1.2 Caveat,cursive; transform:rotate(-3deg); margin:auto auto auto 0 }
+:root[data-decor=off] .edition-note { display:none }
+#studio-guide { margin-left:auto; justify-content:center; font-size:13px; gap:6px }
+#studio-guide svg { width:17px; height:17px }
+#studio-tour details { border-top:1px solid var(--line) }
+#studio-tour summary { display:flex; list-style:none; align-items:center; min-height:52px; font-weight:730; gap:10px; padding-block:9px; cursor:pointer }
+#studio-tour summary::-webkit-details-marker { display:none }
+#studio-tour summary svg:first-child { width:21px; color:var(--accent-dark) }
+#studio-tour summary svg:last-child { width:15px; margin-left:auto }
+#studio-tour details[open] summary svg:last-child { transform:rotate(180deg) }
+#studio-tour details p { margin:0 0 15px 31px; font-size:14px; line-height:1.62 }
+#studio-tour > .button { width:100%; margin-top:12px }
+@media(max-width:360px) {
+  .edition-note { font-size:18px }
+  #studio-guide { font-size:12px }
+  #studio-guide svg { display:none }
+}
 .album-shortcuts { display:flex; align-items:center; flex-wrap:wrap; gap:6px 18px; margin:-5px 0 11px }
 .album-shortcuts button { gap:6px; font-size:13px; min-height:37px }
 .album-shortcuts #open-trash { margin-left:auto; color:var(--muted) }

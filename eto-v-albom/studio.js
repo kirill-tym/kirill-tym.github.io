@@ -712,8 +712,37 @@ const Studio = (() => {
     if (!panel.hidden) update();
   }
 
+  function tour() {
+    const d=panel("studio-tour", "Знакомство со Студией", "Всё начинается со звёздочек вверху экрана.", "narrow");
+    const topics=[
+      ["paper","Что напечатать","Выбери фотополоски, Polaroid, мини-фото, открытку или пару «Тогда и сейчас». В календаре можно сделать один месяц или целый год. Для большой подборки открой «Серия коллажей» и выбери число кадров на листе."],
+      ["tune","Как проверить обрезку","Открой отдельное фото и нажми на ползунки над снимком. Затемнённые края останутся за кадром. Внутренний пунктир показывает запас 2 мм. Здесь же можно поправить цвета, сохранить лица в кадре и сравнить результат с исходником."],
+      ["pen","Как подписать от руки","В Студии под макетами выбери «Свой почерк» и напиши пару слов пальцем или мышью. Чтобы снова показать текст, убери рукописную подпись с фото."],
+      ["album","Где найти свои подборки","В «Альбомах» создай подборку и выбери обложку. Здесь же есть избранное, поиск похожих кадров, события и «В этот день». Чтобы продолжить работу над коллажем позже, сохрани его в «Проекты». Удалённые снимки можно вернуть из корзины."],
+      ["qr","Как подарить историю","Открой QR на фото, запиши голос, добавь ссылку на песню или выбери дату открытия. Для целой подборки открой свой альбом и создай общий QR. Отправляй ссылку только близким. Для открытия нужны интернет и сам код."],
+      ["palette","Что попадёт на бумагу","Проверь лист в увеличенном просмотре. Выбранные тобой подписи, фон и линии разреза напечатаются. Сезонный декор, скотч и анимация останутся на экране. Темы, вечерний режим и запас бумаги находятся в настройках."],
+      ["lock","Как перенести фото","В настройках скачай копию альбома без пароля или открой «Google Диск». Для синхронизации используй один аккаунт и пароль копии на обоих устройствах. Сначала синхронизируй первое, затем второе. Загрузка запускается вручную."]
+    ];
+    for(const [icon,title,copy] of topics) {
+      const block=document.createElement("details");
+      const head=textElement("summary",title);
+      head.prepend(useIcon(icon));
+      head.append(useIcon("down"));
+      block.append(head,note(copy));
+      block.open=icon==="paper";
+      d.append(block);
+    }
+    d.append(button("Открыть Студию",()=>{
+      d.close();
+      if(byId("files-dialog").open)byId("files-dialog").close();
+      if(!byId("studio-home")?.open) home();
+    },"button primary","spark"));
+  }
   function home() {
     const d = panel("studio-home", "Студия", "", "studio-wide");
+    const help=button("Как пользоваться",tour,"text-button","info");
+    help.id="studio-guide";
+    d.firstChild.lastChild.before(help);
     const body = textElement("div", "", "studio-sections");
     d.append(body);
     if (typeof PrintStudio !== "undefined") PrintStudio.launcher(body);
@@ -727,6 +756,7 @@ const Studio = (() => {
     if (typeof PhotoLab !== "undefined") PhotoLab.launcher(body);
   }
   async function mount() {
+    byId("tour-settings").onclick = tour;
     byId("open-studio").disabled = false;
     byId("open-studio").onclick = home;
     byId("open-collections").onclick = () => libraryView("albums");

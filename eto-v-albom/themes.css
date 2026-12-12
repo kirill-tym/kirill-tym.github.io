@@ -110,6 +110,10 @@
 :root[data-night=yes] .theme-status { color:var(--muted) }
 :root[data-night=yes] .memory-button, :root[data-night=yes] .memory-button:hover { color:#f9efe0; background:#354144; border-color:#576567 }
 :root[data-night=yes] :is(.memory-button small,.memory-button .chevron) { color:#ccdee2 }
+:root[data-night=yes] #gift-sharing { background:#303f43; color:var(--ink); border-color:#576567 }
+:root[data-night=yes] #gift-sharing .form-note:not([data-error=true]) { color:#e0edef }
+:root[data-night=yes] #gift-sharing #gift-status.pending { color:#ffceac }
+:root[data-night=yes] :is(#gift-sharing a:not(.button), #story-listen, #revealed-song, #revealed-link) { color:#ffc19f }
 :root[data-night=yes] .toast { background:#fcf1dd; color:#392a22 }
 :root[data-night=yes] .switch:not(:checked) { background:#70655d }
 :root[data-night=yes] .switch:checked::before { background:#351d13 }

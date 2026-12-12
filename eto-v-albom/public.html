@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="ru" data-edition="public">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="album-version" content="3.0.0">
+  <meta name="theme-color" content="#fcf9f1">
+  <link rel="canonical" href="https://kirill-tym.github.io/eto-v-albom/public.html">
+  <meta name="description" content="Фотоколлажи, календари, мини-фото и открытки для печати. Сохраняй макеты в JPG и PDF прямо в браузере.">
+  <title>Это в альбом — фотостудия для печати</title>
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="public.webmanifest">
+  <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/caveat-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <link id="decor-styles" rel="stylesheet" href="stationery.css" media="screen">
+  <script src="decor.js"></script>
+  <link rel="stylesheet" href="studio.css" media="screen">
+  <link rel="stylesheet" href="print-studio.css" media="screen">
+  <link rel="stylesheet" href="photo-lab.css" media="screen">
+  <link rel="stylesheet" href="themes.css" media="screen">
+  <link rel="stylesheet" href="stories.css" media="screen">
+  <script src="themes.js"></script>
+  <script defer src="qrcode.js"></script>
+  <script defer src="album-core.js"></script>
+  <script defer src="drive-settings.js"></script>
+  <script defer src="gift-share.js"></script>
+  <script defer src="collage-editor.js"></script>
+  <script defer src="print-review.js"></script>
+  <script defer src="updates.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="print-layouts.js"></script>
+  <script defer src="print-studio.js"></script>
+  <script defer src="photo-pixels.js"></script>
+  <script defer src="photo-lab.js"></script>
+  <script defer src="stories.js"></script>
+  <script defer src="drive-vault.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body class="editor-page">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="a-scene" viewBox="0 0 36 40">
+      <path d="M0 0h36v40H0z" fill="#b0d9e7"/>
+      <circle cx="25" cy="10.7" r="5.4" fill="#ed6743"/>
+      <path d="M0 24 10 13l12 13 6-4 8 7v11H0Z" fill="#6196bc"/>
+      <path d="m5 18 5-5 5.8 6.3-4.1-1.9-2 2.3-1.3-2.5Z" fill="#fff9e9"/>
+      <path d="M0 31c10 0 19-12 36-12v21H0Z" fill="#387F79"/>
+      <path d="M0 25c15 1 19 10 36 10v5H0Z" fill="#264c66"/>
+    </symbol>
+    <symbol id="a-full" viewBox="0 0 54 54">
+      <g transform="rotate(-5 27 27)">
+        <use href="#a-scene" x="9" y="4" width="36" height="46" preserveAspectRatio="none"/>
+        <rect x="9" y="6.5" width="36" height="41" rx="2" fill="none" stroke="#213f51" stroke-width="2"/>
+      </g>
+    </symbol>
+    <symbol id="a-caption" viewBox="0 0 54 54">
+      <g transform="rotate(5 27 27)">
+        <rect x="8" y="4" width="38" height="46" rx="1.8" fill="#fffdf5" stroke="#203f54" stroke-width="2"/>
+        <use href="#a-scene" x="12.7" y="8" width="28.6" height="31"/>
+        <path d="M18 44c3-4 5-4 4-1 4-4 2 2 8-1-2 4 3 0 5 0" stroke="#314d60" stroke-width="1.6"/>
+      </g>
+    </symbol>
+    <symbol id="a-collage" viewBox="0 0 54 54">
+      <g transform="rotate(-4 27 27)">
+        <rect x="8" y="4" width="38" height="46" rx="2" fill="#fffdf6" stroke="#203f54" stroke-width="2"/>
+        <path fill="#acd9eb" d="M11 7h32v18H11z"/>
+        <circle cx="33" cy="13" r="4.3" fill="#f66d45"/>
+        <path fill="#598aac" d="m11 22 9-10 10 11 6-5 7 5v2H11Z"/>
+        <path d="M11 28h14v19H11z" fill="#f2c57c"/>
+        <path d="M11 38c7 1 9-6 14-6v15H11Z" fill="#e6744e"/>
+        <path d="M28 28h15v19H28Z" fill="#a8cacc"/>
+        <path d="m35 29 6 14h-4v4h-4v-4h-4Z" fill="#2c655b"/>
+      </g>
+    </symbol>
+    <symbol id="a-layout" viewBox="0 0 40 40">
+      <g transform="rotate(-7 20 20)" stroke="#253e4e" stroke-width="2.2">
+        <rect x="5" y="4" width="30" height="32" rx="3.3" fill="#fefbf0"/>
+        <path d="M5 19h30m-16 0v17"/>
+        <path d="M8 7h24v9H8z" fill="#8cbbda" stroke="none"/>
+        <path d="M8 22h8v11H8z" fill="#f5b858" stroke="none"/>
+        <path d="M22 22h10v11H22z" fill="#f27956" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="a-pencil" viewBox="0 0 40 40">
+      <path d="M4 34c5-2 8 4 13-1 3-3 1 4 7-1s2 4 10 0" stroke="#29557a" stroke-width="2.4"/>
+      <g transform="rotate(39 20 17)" stroke="#233d4e" stroke-width="2.1">
+        <path d="M15 6h10v18l-5 8-5-8Z" fill="#ffe8bf"/>
+        <path d="M15 5h10v18H15Z" fill="#ffbc55"/>
+        <path d="M15 8V3a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5Z" fill="#f47853"/>
+        <path d="M20 11v9" stroke="#ffedb6"/>
+        <path d="M18 28h4l-2 4z" fill="#243b4b"/>
+      </g>
+    </symbol>
+    <symbol id="a-swatches" viewBox="0 0 40 40">
+      <g stroke="#233d4e" stroke-width="2.2">
+        <rect x="6" y="4" width="11" height="31" rx="2.2" fill="#88bfd6" transform="rotate(82 11.5 29)"/>
+        <rect x="6" y="4" width="11" height="31" rx="2.2" fill="#ffca66" transform="rotate(40 11.5 29)"/>
+        <rect x="6" y="4" width="11" height="31" rx="2.2" fill="#ff805c" transform="rotate(-7 11.5 29)"/>
+        <path d="M6 23h11v7a5.5 5.5 0 0 1-11 0Z" transform="rotate(-7 11.5 29)" fill="#fff9ed"/>
+      </g><circle cx="11.5" cy="29" r="1.65" fill="#233d4e"/>
+    </symbol>
+    <symbol id="a-mail" viewBox="0 0 50 46">
+      <g transform="rotate(-9 25 23)" stroke="#27435b" stroke-width="2.25">
+        <rect x="4" y="9" width="42" height="30" rx="2.8" fill="#fffdf5"/>
+        <path d="m5 37 16-15h8l16 15" fill="#f1e9d7" stroke-width="1.6"/>
+        <path d="m5 11 18 14a3 3 0 0 0 4 0l18-14" fill="#fffdf7"/>
+        <path d="M25 32c-2.2-2.7-8-6.1-8-10 0-4.3 5-6.3 8-1.5C28 16 33 18 33 22c0 4-5 7.4-8 10Z" fill="#ec613f" stroke="#c44125" stroke-width="1.3"/>
+      </g>
+    </symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6m-5-9h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4a2 2 0 0 1-2-2v-3a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v3a2 2 0 0 1-2 2h-3"/><path d="M7 14h10v7H7zm11-2h.01"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="i-envelope" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="3" y="10" width="11" height="11" rx="2"/><path d="M6 6a9 9 0 0 1 15 6m0-5v5h-5"/></symbol>
+    <symbol id="i-trim" viewBox="0 0 24 24"><path d="M3 7h14v14M7 3v14h14"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6m8-6v6M4 11h16"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 9h3V6m7 9h-3v3M6.5 5.5 10 9m4 6 3.5 3.5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 2.4 8"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 8V5h3m10 0h3v3m0 8v3h-3M7 19H4v-3M8 9v3h3m-3 0a4.3 4.3 0 1 1 1 3"/></symbol>
+    <symbol id="i-paper" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6h1m-1 3h2m-2 3h1m-1 3h2m-2 3h1"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10 3h4l.6 2.6 2 .9 2.3-1.2 2 3.5-1.9 1.8v2.8l1.9 1.8-2 3.5-2.3-1.2-2 .9L14 21h-4l-.6-2.6-2-.9-2.3 1.2-2-3.5 1.9-1.8v-2.8L3.1 8.8l2-3.5 2.3 1.2 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-album" viewBox="0 0 24 24"><rect x="3" y="7.5" width="18" height="13.5" rx="2.5"/><path d="M6 4.5h12M9 1.5h6M3 18l5-5 4 4 3-3 6 5M15 11h.01"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="6.5" height="6.5" rx="1"/><rect x="14.5" y="3" width="6.5" height="6.5" rx="1"/><rect x="3" y="14.5" width="6.5" height="6.5" rx="1"/><path d="M14.5 14.5h.01M18 14.5h3v3m-6.5 0V21H18m3 0h.01"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 14h18M14 3v11"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 5C9 11 8 12 2 13c6 1 7 2 8 8 1-6 2-7 8-8-6-1-7-2-8-8ZM18 2v6m-3-3h6m-2 12v4m-2-2h4"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><path d="M2 19 7.5 5 13 19m-9.2-4.5h7.4M21 19v-9m0 4.5c0-6-6.4-6-6.4 0s6.4 6 6.4 0Z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M4 6a10 10 0 0 1 18 6c0 3-2 4-4 4h-1c-2 0-2.5 1.5-2 3 .5 2-1 3-3 3A10 10 0 0 1 4 6Z"/><path stroke-width="3" d="M6.5 12h.01m2.1-4.4h.01m4.9-1h.01m4 3.1h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 4v3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18m-13 0 1-3h6l1 3m-11 0 1 13q0 2 2 2h8q2 0 2-2l1-13m-9 4v7m4-7v7"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 32 30"><path stroke-width="2.8" d="M15 26C12 21 1 14 3.3 7.7 5.4 2 11.8 5.3 15 11 17.7 5 25.5-.1 28 5.2c3.7 6.7-9.6 18.6-13 21.4"/></symbol>
+    <symbol id="i-saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="m8 12 3 3 5.5-6"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M5 4.5Q5 3 6.5 3h11Q19 3 19 4.5V21l-7-5-7 5Z"/><path d="M9 9h6m-3-3v6"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.3"/><circle cx="15.5" cy="12" r="2.3"/><circle cx="10.5" cy="18" r="2.3"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M3 17 16 4q2-2 4 0t0 4L7 21l-5 1ZM14 6l4 4M3 17l4 4m4 0h10"/></symbol>
+    <symbol id="i-attention" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 3.5v.2"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="top-inner">
+      <h1 class="brand"><img src="brand.svg" alt="" width="43" height="43">это в альбом<svg class="brand-heart" aria-hidden="true"><use href="#i-heart"/></svg></h1>
+      <div class="top-actions">
+        <button type="button" class="text-button" id="open-studio" aria-label="Студия" title="Студия" aria-haspopup="dialog" disabled><svg><use href="#i-spark"/></svg><span>Студия</span></button>
+        <button type="button" class="text-button my-album" id="open-album" aria-label="Мой альбом" aria-haspopup="dialog"><svg><use href="#i-album"/></svg><span>Мой альбом</span></button>
+        <button type="button" class="icon-button" id="open-files" aria-label="Настройки и файлы альбома" title="Настройки и файлы альбома" aria-haspopup="dialog"><svg><use href="#i-settings"/></svg></button>
+        <span class="divider"></span>
+        <button class="button dark" id="add-photos" type="button" aria-label="Добавить фото" disabled><svg><use href="#i-plus"/></svg><span>Добавить фото</span></button>
+      </div>
+    </div>
+  </header>
+  <aside class="app-strip" id="update-strip" hidden>
+    <span role="status">Новая версия готова</span>
+    <button type="button" class="button compact secondary" id="apply-update">Обновить</button>
+  </aside>
+  <main class="app" id="app">
+    <div class="workspace">
+      <section class="studio" aria-label="Предпросмотр">
+        <div class="mat" id="mat">
+          <div class="keepsakes" aria-hidden="true">
+            <div class="flight"></div>
+            <div class="postage"></div>
+            <div class="herbarium"></div>
+            <div class="pencil-note"><span>на память</span><svg viewBox="0 0 52 48"><path d="M22 41C17 34 3 23 5 13S17 3 23 21C31 3 48 0 47 13 46 24 26 39 19 44M14 32l6 8"/></svg></div>
+          </div>
+          <div class="stage-actions">
+            <label class="sheet-size"><svg><use href="#i-paper"/></svg><span id="paper-label">100 × 148 мм</span><svg class="dropdown"><use href="#i-down"/></svg>
+              <select id="orientation" aria-label="Ориентация листа" title="Ориентация листа">
+                <option value="auto">Авто</option><option value="portrait">Вертикально</option><option value="landscape">Горизонтально</option>
+              </select>
+            </label>
+            <div class="sheet-actions">
+              <div id="photo-history" hidden>
+                <button type="button" id="photo-undo" class="icon-button" aria-label="Отменить изменение снимка" title="Отменить" disabled><svg><use href="#i-undo"/></svg></button>
+                <button type="button" id="photo-redo" class="icon-button redo" aria-label="Повторить изменение снимка" title="Повторить" disabled><svg><use href="#i-undo"/></svg></button>
+              </div>
+              <button type="button" class="icon-button" id="photo-lab" title="Обработка и границы кадра" aria-label="Обработка и границы кадра" aria-haspopup="dialog"><svg><use href="#i-tune"/></svg></button>
+              <button type="button" class="icon-button" id="expand" title="Посмотреть крупнее" aria-label="Посмотреть крупнее" disabled><svg><use href="#i-full"/></svg></button>
+            </div>
+          </div>
+          <div class="print-area">
+            <button type="button" class="step prev" id="prev" aria-label="Предыдущее фото" hidden><svg><use href="#i-back"/></svg></button>
+            <div class="paper" id="paper" hidden>
+              <canvas id="preview" role="img" aria-label="Вид листа для печати"></canvas>
+              <span class="tape" aria-hidden="true"></span>
+            </div>
+            <button type="button" class="step next" id="next" aria-label="Следующее фото" hidden><svg><use href="#i-arrow"/></svg></button>
+            <div class="empty-preview" id="preview-empty" hidden>
+              <img src="brand.svg" alt="" width="84" height="84">
+              <h2 id="empty-title">Добавь первое фото</h2>
+              <button class="button dark" id="empty-add" type="button"><svg><use href="#i-plus"/></svg>Выбрать фото</button>
+              <button type="button" class="text-button" id="empty-switch" hidden></button>
+            </div>
+          </div>
+          <div class="studio-footer" id="studio-footer" hidden>
+            <span class="visually-hidden" id="preview-note"></span>
+            <div class="crop-tools" id="crop-tools">
+              <button type="button" class="icon-button" id="zoom-out" aria-label="Уменьшить" title="Уменьшить"><svg><use href="#i-minus"/></svg></button>
+              <input id="zoom" aria-label="Масштаб" type="range" min="1" max="2.5" value="1" step=".01">
+              <button type="button" class="icon-button" id="zoom-in" aria-label="Увеличить" title="Увеличить"><svg><use href="#i-plus"/></svg></button>
+              <output id="zoom-value" for="zoom">100%</output>
+              <span class="divider"></span>
+              <button class="icon-button" id="rotate-photo" type="button" title="Повернуть фото" aria-label="Повернуть фото"><svg><use href="#i-rotate"/></svg></button>
+              <button class="icon-button" id="fit" type="button" aria-pressed="false" aria-label="Вписать целиком" title="Вписать целиком"><svg><use href="#i-fit"/></svg></button>
+              <button class="icon-button" id="reset-crop" type="button" aria-label="Сбросить кадрирование" title="Сбросить кадрирование" hidden><svg><use href="#i-reset"/></svg></button>
+            </div>
+            <button class="button secondary edit-collage" type="button" id="edit-collage" hidden><svg><use href="#i-layout"/></svg>Изменить коллаж</button>
+          </div>
+        </div>
+        <div class="gallery" id="gallery" role="group" aria-label="Лента фотографий">
+          <div class="film" id="film">
+            <div class="photo-list" id="photo-list"></div>
+            <button type="button" id="gallery-add" aria-label="Добавить ещё фото" title="Добавить ещё фото" disabled><svg><use href="#i-plus"/></svg></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings" aria-labelledby="settings-title">
+        <div class="panel-heading">
+          <h2 id="settings-title">Оформление</h2>
+          <button class="icon-button" type="button" id="more-photo" aria-label="Действия со снимком" title="Действия со снимком" aria-haspopup="dialog"><svg><use href="#i-dots"/></svg></button>
+        </div>
+        <fieldset id="editor" disabled>
+          <div class="mobile-tools" aria-label="Инструменты" role="group">
+            <button type="button" data-tool="layout" aria-controls="layout-control" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-layout"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-layout"/></svg>Макет</button>
+            <button type="button" data-tool="caption" aria-controls="caption-block" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-pencil"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-type"/></svg>Подпись</button>
+            <button type="button" data-tool="color" aria-controls="palette" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-swatches"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-palette"/></svg>Бумага</button>
+            <button type="button" id="mobile-memory"><svg aria-hidden="true" class="miniature"><use href="#a-mail"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-qr"/></svg>QR-код</button>
+          </div>
+          <div class="tool-panels">
+            <div class="mobile-panel-head"><h3 id="tool-title">Макет</h3><button type="button" id="tool-close" class="text-button">Готово</button></div>
+            <div id="layout-control" data-panel="layout">
+              <div class="field-header"><span class="field-label" id="layout-label">Макет</span></div>
+              <div class="layout-options" id="layout-options" role="group" aria-labelledby="layout-label">
+                <button class="layout-option" type="button" data-layout="full" aria-pressed="false">
+                  <svg aria-hidden="true" class="miniature"><use href="#a-full"/></svg><svg aria-hidden="true" class="plain-icon" viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 26l7-8a2 2 0 0 1 3 0l6 7 3-3a2 2 0 0 1 3 0l4 5"/><circle cx="25" cy="12" r="3"/></svg>
+                  На весь лист
+                </button>
+                <button class="layout-option" type="button" data-layout="caption" aria-pressed="true">
+                  <svg aria-hidden="true" class="miniature"><use href="#a-caption"/></svg><svg aria-hidden="true" class="plain-icon" viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><rect x="11" y="7" width="18" height="19" rx="1.5"/><circle cx="23.5" cy="12.5" r="1.45" fill="currentColor" stroke="none"/><path d="M11 21l5-5 5 5 3.5-3.5L29 22M15 31.5h10"/></svg>
+                  С подписью
+                </button>
+                <button class="layout-option" type="button" data-layout="custom" aria-pressed="false" aria-haspopup="dialog">
+                  <svg aria-hidden="true" class="miniature"><use href="#a-collage"/></svg><svg aria-hidden="true" class="plain-icon" viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 23h26M20 23v14M7 19l7.5-8 6.5 7 5-5 7 7"/><circle cx="22.5" cy="9.5" r="1.3" fill="currentColor" stroke="none"/></svg>
+                  Коллаж
+                </button>
+              </div>
+              <div id="pair-options" hidden><label class="field-label" for="partner">Второй кадр</label><select id="partner"></select></div>
+              <p class="collage-summary" id="applied-collage" hidden></p>
+            </div>
+            <div id="photo-controls" data-panel="caption">
+              <div class="caption-block" id="caption-block">
+                <div class="field-header">
+                  <label class="field-label" for="caption">Подпись</label>
+                  <label class="font-select"><span id="font-name">Рукописный</span><svg class="dropdown"><use href="#i-down"/></svg>
+                    <select id="font" aria-label="Шрифт подписи"><option value="hand">Рукописный</option><option value="marck">Перо</option><option value="bad">Дневник</option><option value="classic">Классический</option><option value="sans">Печатный</option><option value="ink">Свой почерк</option></select>
+                  </label>
+                </div>
+                <textarea id="caption" rows="2" maxlength="120" placeholder="Что хочется запомнить?" aria-describedby="caption-note"></textarea>
+                <button class="button compact secondary" type="button" id="edit-ink" hidden><svg><use href="#i-pen"/></svg>Изменить подпись от руки</button>
+                <p id="caption-note" class="form-note" role="status" hidden></p>
+                <div class="date-row" id="date-row">
+                  <label class="date-field">
+                    <svg><use href="#i-calendar"/></svg><span id="date-text">Выбрать дату</span>
+                    <input id="photo-date" type="date" aria-label="Дата кадра">
+                  </label>
+                  <label class="checkbox"><span>На фото</span><input type="checkbox" class="switch" role="switch" aria-label="Показать дату на фото" id="date-visible" checked></label>
+                </div>
+              </div>
+            </div>
+            <div class="palette" data-panel="color" id="palette" role="group" aria-label="Цвет бумаги">
+              <span class="field-label">Цвет бумаги</span>
+              <button class="swatch white" type="button" data-paper="white" aria-pressed="true" title="Белый" aria-label="Белый фон"></button>
+              <button class="swatch cream" type="button" data-paper="cream" aria-pressed="false" title="Кремовый" aria-label="Кремовый фон"></button>
+              <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
+              <label class="custom-color" title="Свой цвет бумаги"><input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет бумаги"><svg><use href="#i-plus"/></svg></label>
+            </div>
+            <button type="button" class="memory-button" id="open-memory" aria-haspopup="dialog">
+              <span class="memory-icon"><svg aria-hidden="true" class="miniature"><use href="#a-mail"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-qr"/></svg></span>
+              <span><strong>Послание по QR-коду</strong><small id="memory-status">Добавить голос или текст</small></span>
+              <svg class="chevron"><use href="#i-arrow"/></svg>
+            </button>
+          </div>
+        </fieldset>
+        <div class="output">
+          <div class="export-actions">
+            <button type="button" id="print-one" class="button primary" disabled><svg><use href="#i-print"/></svg>Печатать</button>
+            <button type="button" id="save-as" class="button secondary" aria-haspopup="dialog" disabled><svg><use href="#i-download"/></svg>Сохранить</button>
+            <button class="icon-button mobile-more" type="button" id="mobile-more" aria-label="Действия со снимком" aria-haspopup="dialog"><svg><use href="#i-dots"/></svg></button>
+          </div>
+          <button id="open-help" type="button" class="printer-note" aria-label="Как напечатать фото"><span>Фотобумага 100 × 148 мм</span><span>300 dpi</span><svg><use href="#i-info"/></svg></button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="album-dialog" class="dialog album-dialog" aria-labelledby="album-title">
+    <div class="dialog-head">
+      <div><h2 id="album-title">Мой альбом</h2><p id="collection-count" aria-live="polite"></p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="tabs" role="group" aria-label="Статус снимков">
+      <button id="tab-pending" type="button" aria-pressed="true">К печати <span id="pending-count">0</span></button>
+      <button id="tab-printed" type="button" aria-pressed="false">Напечатано <span id="printed-count">0</span></button>
+    </div>
+    <input type="search" id="album-query" aria-label="Поиск в альбоме по подписи, имени файла или дате" placeholder="Подпись, имя файла или дата" autocomplete="off" hidden>
+    <div class="album-shortcuts">
+      <button type="button" class="text-button" id="open-collections"><svg><use href="#i-album"/></svg>Подборки</button>
+      <button type="button" class="text-button" id="open-hearts"><svg><use href="#i-heart"/></svg>Избранное</button>
+      <button type="button" class="text-button" id="open-trash" aria-label="Корзина"><svg><use href="#i-trash"/></svg><span>Корзина</span></button>
+    </div>
+    <div class="album-photos" id="album-photos"></div>
+    <div class="gallery-bottom">
+      <p id="gallery-note"></p>
+      <button class="text-button" id="show-demo" type="button" hidden>Показать примеры</button>
+      <button class="text-button" id="clear-demo" type="button" hidden>Убрать примеры</button>
+    </div>
+    <div id="demo-confirm" hidden>
+      <p class="form-note">Примеры и все добавленные к ним записи исчезнут с устройства. Загруженные тобой снимки останутся.</p>
+      <p class="form-note" id="demo-links" hidden>QR-коды на примерах останутся активными. Чтобы закрыть доступ, сначала отключи ссылки в посланиях.</p>
+      <button type="button" class="button compact secondary danger" id="remove-examples">Убрать примеры</button>
+      <button type="button" class="text-button" id="cancel-examples">Отмена</button>
+    </div>
+    <div class="dialog-actions">
+      <button class="button primary" id="album-add" type="button"><svg><use href="#i-plus"/></svg>Добавить фото</button>
+      <button class="button secondary" id="open-batch" type="button" disabled><svg><use href="#i-print"/></svg>Печать нескольких</button>
+    </div>
+  </dialog>
+  <dialog class="dialog narrow" id="save-dialog" aria-labelledby="save-title">
+    <div class="dialog-head"><h2 id="save-title">Сохранить</h2><button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div>
+    <div class="sheet-notes" id="save-warnings" hidden></div>
+    <div class="menu-actions">
+      <button type="button" class="menu-item" id="export-jpg"><svg><use href="#i-photo"/></svg><span>Сохранить JPG<small id="jpeg-size">Изображение · 300 dpi</small></span><svg><use href="#i-download"/></svg></button>
+      <button type="button" class="menu-item" id="export-pdf"><svg><use href="#i-paper"/></svg><span>Сохранить PDF<small id="pdf-size">Лист для печати</small></span><svg><use href="#i-download"/></svg></button>
+    </div>
+  </dialog>
+  <dialog id="collage-dialog" class="dialog collage-dialog" aria-labelledby="collage-title">
+    <div class="dialog-head collage-head">
+      <h2 id="collage-title"><svg class="miniature" aria-hidden="true"><use href="#a-collage"/></svg>Коллаж</h2>
+      <div class="history-actions">
+        <button type="button" class="icon-button" id="store-collage" title="Сохранить проект" aria-label="Сохранить проект коллажа" aria-haspopup="dialog"><svg><use href="#i-bookmark"/></svg></button>
+        <button type="button" class="icon-button" id="collage-expand" disabled title="Лист без разметки" aria-label="Посмотреть лист без разметки" aria-haspopup="dialog"><svg><use href="#i-full"/></svg></button>
+        <button type="button" class="icon-button" id="collage-undo" disabled title="Отменить" aria-label="Отменить последнее изменение"><svg><use href="#i-undo"/></svg></button>
+        <button type="button" class="icon-button redo" id="collage-redo" disabled title="Повторить" aria-label="Повторить изменение"><svg><use href="#i-undo"/></svg></button>
+      </div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть редактор коллажа"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="collage-workbench">
+      <section class="collage-controls" id="collage-controls" aria-labelledby="collage-layout-title">
+        <h3 id="collage-layout-title">Раскладка</h3>
+        <div class="collage-quick">
+          <button type="button" id="collage-pick" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-album"/></svg>Выбрать фото</button>
+          <button type="button" id="collage-auto" title="Подобрать макет, порядок снимков и ориентацию листа по пропорциям фото"><svg aria-hidden="true"><use href="#i-spark"/></svg>Подобрать макет</button>
+        </div>
+        <p class="field-label" id="collage-count-label">Количество секций</p>
+        <div class="collage-counts" id="collage-counts" role="group" aria-labelledby="collage-count-label"></div>
+        <div class="collage-templates" id="collage-templates" role="group" aria-label="Варианты раскладки"></div>
+        <div class="collage-format">
+          <div>
+            <label class="field-label" for="collage-orientation">Ориентация</label>
+            <select id="collage-orientation">
+              <option value="portrait">Вертикально</option>
+              <option value="landscape">Горизонтально</option>
+              <option value="auto">По первому фото</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="collage-framing">Размещение</label>
+            <select id="collage-framing">
+              <option value="frame">С полями</option>
+              <option value="edge">На весь лист</option>
+            </select>
+          </div>
+        </div>
+        <div class="palette" id="collage-palette" role="group" aria-label="Фон коллажа">
+          <span>Фон</span>
+          <button class="swatch white" type="button" data-paper="white" aria-pressed="false" title="Белый" aria-label="Белый фон"></button>
+          <button class="swatch cream" type="button" data-paper="cream" aria-pressed="true" title="Кремовый" aria-label="Кремовый фон"></button>
+          <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
+          <input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет фона" title="Свой цвет фона">
+        </div>
+      </section>
+
+      <section class="collage-stage" aria-labelledby="collage-preview-title">
+        <div class="collage-stage-head">
+          <h3 id="collage-preview-title">Предпросмотр</h3>
+          <span class="paper-label" id="collage-paper-size">100 × 148 мм</span>
+        </div>
+        <div class="collage-mat">
+          <div class="collage-keepsakes" aria-hidden="true">
+            <div class="flight"></div>
+            <div class="postage"></div>
+            <div class="herbarium"></div>
+            <div class="pencil-note"><span>вместе</span><svg viewBox="0 0 52 48"><path d="M22 41C17 34 3 23 5 13S17 3 23 21C31 3 48 0 47 13 46 24 26 39 19 44M14 32l6 8"/></svg></div>
+          </div>
+          <div class="collage-paper" id="collage-paper">
+            <canvas id="collage-canvas" role="img" aria-label="Лист коллажа для печати"></canvas>
+            <span class="tape" aria-hidden="true"></span>
+            <div class="collage-hitboxes" id="collage-hitboxes" role="group" aria-label="Секции на листе"></div>
+          </div>
+        </div>
+        <p class="form-note collage-stage-note" id="collage-stage-note">Нажми на секцию для выбора. Перетащи фото, чтобы сместить кадр.</p>
+      </section>
+
+      <div class="collage-tabs" role="group" aria-label="Инструменты коллажа">
+        <button type="button" aria-controls="collage-controls" aria-pressed="true" id="show-layout"><svg class="miniature" aria-hidden="true"><use href="#a-layout"/></svg>Макет</button>
+        <button type="button" aria-controls="collage-inspector" aria-pressed="false" id="show-inspector"><svg class="miniature" aria-hidden="true"><use href="#a-pencil"/></svg><span id="collage-tab-title">Секция 1</span></button>
+      </div>
+      <section class="collage-inspector" id="collage-inspector" aria-labelledby="collage-slot-title">
+        <h3 id="collage-slot-title">Секция 1</h3>
+        <div class="collage-slots" id="collage-slots" role="group" aria-label="Выбор секции"></div>
+        <div class="collage-photo-head">
+          <span id="collage-photo-label" class="field-label">Фото</span>
+          <button type="button" id="collage-swap" class="text-button" aria-pressed="false" aria-controls="collage-hitboxes collage-slots"><svg aria-hidden="true"><use href="#i-swap"/></svg><span>Поменять местами</span></button>
+          <button type="button" id="collage-empty" class="text-button" aria-label="Убрать из секции">Убрать</button>
+        </div>
+        <p class="form-note" role="status" id="collage-swap-hint"></p>
+        <div class="collage-photo-row">
+          <button class="icon-button" id="collage-load-photo" type="button" aria-label="Добавить одно или несколько фото" title="Добавить фото"><svg><use href="#i-plus"/></svg></button>
+          <div class="collage-photos" id="collage-photo" role="group" aria-labelledby="collage-photo-label"></div>
+          <input type="file" id="collage-photo-file" accept="image/*,.heic,.heif" multiple hidden>
+        </div>
+        <p id="collage-status" class="form-note" role="status"></p>
+        <div id="collage-photo-options">
+        <div class="collage-fit-head">
+          <label class="field-label" for="collage-fit">Кадрирование</label>
+          <button type="button" class="text-button" id="collage-fit-all">Вписать все</button>
+        </div>
+        <select id="collage-fit"><option value="cover">Заполнить секцию</option><option value="contain">Вписать фото целиком</option></select>
+        <button id="collage-smart" type="button" class="text-button"><svg><use href="#i-spark"/></svg>Сохранить лица в кадре</button>
+        <div class="collage-zoom" id="collage-zoom-control" hidden>
+          <label class="zoom-label" for="collage-zoom"><span>Масштаб</span><output id="collage-zoom-value" for="collage-zoom">100%</output></label>
+          <input id="collage-zoom" type="range" min="1" max="2.5" step=".01" value="1">
+        </div>
+        <div class="collage-copy">
+          <label class="collage-caption-switch">Подпись<input type="checkbox" class="switch" id="collage-caption-enabled" aria-controls="collage-caption"></label>
+          <label class="field-label visually-hidden" for="collage-caption">Текст подписи</label>
+          <textarea id="collage-caption" rows="2" maxlength="120" placeholder="Подпись к этому кадру"></textarea>
+          <p id="collage-caption-note" class="form-note" role="status"></p>
+          <div class="collage-copy-actions" role="group" aria-label="Подписи во всём коллаже">
+            <button class="text-button" id="collage-all-captions" type="button">Включить все</button>
+            <button class="text-button" id="collage-no-captions" type="button">Скрыть все</button>
+          </div>
+        </div>
+        <div class="collage-timestamp">
+          <label class="collage-caption-switch">Дата и время<input type="checkbox" class="switch" id="collage-date-enabled" aria-controls="collage-timestamp-fields"></label>
+          <div class="collage-timestamp-fields" id="collage-timestamp-fields">
+            <div><label class="field-label" for="collage-date">Дата</label><input type="date" id="collage-date"></div>
+            <div><label class="field-label" for="collage-time">Время</label><input type="time" id="collage-time"></div>
+          </div>
+        </div>
+        </div>
+      </section>
+    </div>
+    <div class="dialog-actions collage-footer">
+      <span class="collage-sheet-summary" id="collage-sheet-summary" aria-live="polite"></span>
+      <button class="button secondary" type="button" data-close>Закрыть</button>
+      <button class="button primary" type="button" id="collage-apply">Применить коллаж</button>
+    </div>
+  </dialog>
+
+  <dialog id="collage-picker" class="dialog album-dialog" aria-labelledby="picker-title">
+    <div class="dialog-head">
+      <div><h2 id="picker-title">Фото для коллажа</h2><p>Выбери до девяти снимков. Новые фото сохранятся в альбоме.</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть выбор фото"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <input type="search" id="picker-query" aria-label="Поиск снимков по подписи, имени файла или дате" placeholder="Подпись, имя файла или дата" autocomplete="off" hidden>
+    <div class="picker-toolbar">
+      <span id="picker-count" role="status"></span>
+      <button type="button" class="text-button" id="picker-clear">Снять выбор</button>
+    </div>
+    <div class="album-photos" id="picker-photos" role="group" aria-labelledby="picker-title"></div>
+    <div class="dialog-actions">
+      <input id="picker-files" type="file" accept="image/*,.heic,.heif" multiple hidden>
+      <button type="button" class="button secondary" id="picker-add"><svg aria-hidden="true"><use href="#i-plus"/></svg>Добавить фото</button>
+      <button type="button" class="button primary" id="picker-apply">Собрать коллаж</button>
+    </div>
+  </dialog>
+
+  <dialog id="batch-dialog" class="dialog" aria-labelledby="batch-title">
+    <div class="dialog-head">
+      <div><h2 id="batch-title">Печать нескольких фото</h2><p>Выбери, какие снимки отправить на печать.</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="batch-controls">
+      <div><label class="field-label" for="batch-period">Период</label><select id="batch-period"><option value="all">Все даты</option></select></div>
+      <div><label class="field-label" for="batch-layout">Макет</label><select id="batch-layout"><option value="caption">С подписью</option><option value="full">На весь лист</option><option value="pair">Два фото</option></select></div>
+    </div>
+    <div class="batch-extras">
+      <button class="text-button" type="button" id="batch-select"></button>
+      <button class="text-button" type="button" id="batch-series"><svg><use href="#i-spark"/></svg>Серия коллажей</button>
+      <label class="format-check" id="batch-lines" hidden>Линия разреза<input type="checkbox" class="switch" id="pair-guides" checked></label>
+    </div>
+    <div class="batch-list" id="batch-list"></div>
+    <p class="batch-summary" id="batch-summary" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button class="button primary" type="button" id="batch-pdf"><svg><use href="#i-download"/></svg>Сохранить PDF</button>
+      <button class="button secondary" type="button" id="batch-print"><svg><use href="#i-print"/></svg>Печать</button>
+      <button class="text-button" type="button" id="batch-mark">Отметить напечатанными</button>
+    </div>
+  </dialog>
+
+
+  <dialog id="memory-dialog" class="dialog memory-dialog" aria-labelledby="memory-title">
+    <div class="dialog-head">
+      <div><h2 id="memory-title">Послание по QR-коду</h2><p id="memory-card-name"></p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="memory-cover">
+      <img id="memory-preview" alt="">
+      <div>
+        <label class="field-label" id="message-label" for="my-memory">Твоё послание</label>
+        <textarea id="my-memory" rows="3" maxlength="1800" placeholder="Что осталось за кадром?"></textarea>
+        <button class="button secondary compact" type="button" id="reveal-memory" disabled><svg><use href="#i-envelope"/></svg>Открыть вторую версию</button>
+      </div>
+    </div>
+    <div class="revealed" id="revealed" hidden>
+      <h3>Вторая версия</h3>
+      <p id="revealed-copy"></p>
+      <a id="revealed-link" target="_blank" rel="noopener noreferrer" hidden>Открыть историю по ссылке</a>
+      <a id="revealed-song" target="_blank" rel="noopener noreferrer" hidden>Послушать песню</a>
+    </div>
+    <div class="recording-tools" id="recording-tools">
+      <div class="audio-actions">
+        <button class="button secondary compact" type="button" id="record-audio" hidden><svg><use href="#i-mic"/></svg><span>Записать голос</span></button>
+        <button class="text-button" type="button" id="attach-audio"><svg><use href="#i-plus"/></svg>Аудиофайл</button>
+      </div>
+      <p class="form-note" id="audio-name" role="status"></p>
+      <audio id="revealed-audio" controls preload="metadata" hidden></audio>
+      <div class="audio-actions" id="audio-manage" hidden>
+        <button class="text-button" type="button" id="download-audio" hidden>Скачать запись</button>
+        <button class="text-button danger" type="button" id="remove-audio" hidden>Убрать аудио</button>
+      </div>
+    </div>
+    <button class="text-button" type="button" id="author-tools" hidden>Редактировать послание</button>
+    <div id="story-extras">
+      <details id="story-more">
+        <summary><svg><use href="#i-envelope"/></svg><span id="story-summary">Музыка и капсула времени</span></summary>
+        <label for="story-song" class="field-label">Песня этого дня</label>
+        <input id="story-song" type="url" inputmode="url" placeholder="Ссылка на трек · https://" maxlength="360" autocomplete="off" spellcheck="false" aria-describedby="song-note">
+        <div class="song-line"><a id="story-listen" href="#" target="_blank" rel="noopener noreferrer" hidden>Послушать</a><button id="story-clear" type="button" class="text-button" hidden>Убрать песню</button></div>
+        <p class="form-note" id="song-note" role="status"></p>
+        <label class="format-check">Капсула времени<input id="story-lock" type="checkbox" class="switch" role="switch"></label>
+        <div id="capsule-fields" hidden>
+          <label for="story-date" class="field-label">Открыть по QR с полуночи</label>
+          <input type="date" id="story-date" max="2099-12-31" aria-describedby="capsule-note">
+          <p id="capsule-note" class="form-note"></p>
+          <p class="form-note">До этой даты под замком будут фото, текст и звук. Оригинал на устройстве остаётся доступным. Для открытия понадобятся интернет и служба времени drand. Сохрани свою копию.</p>
+        </div>
+      </details>
+      <p class="form-note" id="story-status" role="status"></p>
+    </div>
+    <div class="gift-sharing" id="gift-sharing">
+      <div class="gift-result" id="gift-result" hidden>
+        <canvas id="gift-qr" width="320" height="320" role="img" aria-label="QR-код послания"></canvas>
+        <div>
+          <a class="button secondary compact" id="gift-open" target="_blank" rel="noopener noreferrer">Открыть карточку</a>
+          <button class="text-button" type="button" id="gift-send"><svg><use href="#i-share"/></svg><span>Скопировать ссылку</span></button>
+          <button class="text-button danger" type="button" id="gift-revoke">Отключить ссылку</button>
+        </div>
+        <input type="text" id="gift-copy" readonly hidden aria-label="Ссылка на карточку" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="revoke-confirm" hidden>
+        <p class="form-note">Все отпечатки с этим QR-кодом перестанут открывать карточку.</p>
+        <button class="button compact secondary danger" type="button" id="revoke-now">Отключить</button>
+        <button class="text-button" type="button" id="cancel-revoke">Отмена</button>
+      </div>
+      <p class="form-note"><span id="gift-contents"></span> Любой, у кого есть QR-код или ссылка, сможет открыть карточку без входа. <a href="public-privacy.html" target="_blank" rel="noopener">Подробнее</a></p>
+      <p class="form-note" id="gift-status" role="status"></p>
+      <button class="button primary" type="button" id="share-gift">Добавить QR на фото</button>
+    </div>
+    <details class="memory-details" id="memory-details">
+      <summary>Две версии одного дня</summary>
+      <p class="form-note">В файле-сюрпризе получатель сначала запишет своё воспоминание, потом увидит твоё. По QR-коду оба текста видны сразу.</p>
+      <label class="field-label" for="other-memory">Вторая версия</label>
+      <textarea id="other-memory" rows="3" maxlength="1800" placeholder="А вот что запомнилось мне…"></textarea>
+      <button class="button secondary compact" type="button" id="export-gift" disabled>Сохранить файл-сюрприз</button>
+    </details>
+    <details class="memory-manual-link" id="memory-manual-link">
+      <summary>Своя ссылка на аудио или видео</summary>
+      <form id="memory-qr-form" novalidate>
+        <label class="field-label" for="memory-url">HTTPS-ссылка</label>
+        <input type="url" id="memory-url" placeholder="https://…" maxlength="360" inputmode="url" aria-describedby="url-note">
+        <div class="audio-actions">
+          <button class="button secondary compact" type="submit" id="memory-add-qr">Сохранить ссылку</button>
+          <button class="text-button danger" type="button" id="memory-remove-qr" hidden>Убрать ссылку</button>
+        </div>
+        <p class="form-note" id="url-note" role="status"></p>
+      </form>
+    </details>
+  </dialog>
+
+  <dialog id="actions-dialog" class="dialog narrow" aria-labelledby="actions-title">
+    <div class="dialog-head">
+      <div><h2 id="actions-title">Снимок</h2><p id="action-name"></p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="menu-actions">
+      <button type="button" class="menu-item" id="toggle-printed"><svg><use href="#i-check"/></svg><span>Отметить напечатанным</span></button>
+      <button type="button" class="menu-item" id="save-applied"><svg><use href="#i-saved"/></svg>Сохранить проект</button>
+      <button type="button" class="menu-item" id="photo-love"><svg><use href="#i-heart"/></svg><span>В избранное</span></button>
+      <button type="button" class="menu-item" id="photo-classify"><svg><use href="#i-album"/></svg>Добавить в альбом</button>
+      <button class="menu-item" id="action-qr" type="button"><svg><use href="#i-qr"/></svg>Послание по QR-коду</button>
+      <button class="menu-item danger" type="button" id="remove-photo"><svg><use href="#i-trash"/></svg>Удалить снимок</button>
+      <div id="delete-confirm" hidden>
+        <p class="form-note" id="delete-note">Фото и все записи к нему будут удалены с устройства.</p>
+        <button class="button secondary compact danger" type="button" id="delete-now">Удалить</button>
+        <button class="text-button" type="button" id="cancel-delete">Отмена</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="files-dialog" class="dialog narrow" aria-labelledby="files-title">
+    <div class="dialog-head">
+      <h2 id="files-title">Настройки</h2>
+      <span class="edition-note">фотостудия</span>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть настройки"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <label class="decor-setting" for="show-decor">
+      <span>
+        <strong id="decor-title">Декор альбома</strong>
+        <small id="decor-hint">Цветы, марки и ленты видны только на экране. На отпечатках, в JPG и PDF их не будет.</small>
+      </span>
+      <input class="switch" id="show-decor" type="checkbox" role="switch" aria-labelledby="decor-title" aria-describedby="decor-hint" checked>
+    </label>
+    <p id="decor-status" class="form-note" role="status"></p>
+    <button type="button" class="menu-item" id="appearance" aria-haspopup="dialog"><svg><use href="#i-palette"/></svg><span>Темы и анимация<small id="appearance-now"></small></span><svg><use href="#i-arrow"/></svg></button>
+    <div class="storage"><svg><use href="#i-lock"/></svg><p id="local-status">Альбом хранится в этом браузере. Перед очисткой данных или сменой телефона сохрани копию.</p></div>
+    <div class="menu-actions">
+      <button class="menu-item" type="button" id="paper-inventory"><svg><use href="#i-paper"/></svg><span>Запас фотобумаги</span></button>
+      <button class="menu-item" type="button" id="cloud-library" aria-haspopup="dialog"><svg><use href="#i-lock"/></svg><span>Google Диск<small>Синхронизация и история копий</small></span></button>
+      <button class="menu-item" type="button" id="export-backup"><svg><use href="#i-download"/></svg>Сохранить копию альбома</button>
+      <button class="menu-item" type="button" id="import-backup"><svg><use href="#i-plus"/></svg>Импортировать альбом или карточку</button>
+      <button class="menu-item" id="open-settings" type="button" aria-expanded="false" aria-controls="drag-panel"><svg><use href="#i-layout"/></svg>Перетаскивание в коллаже<svg class="dropdown"><use href="#i-down"/></svg></button>
+      <div id="drag-panel" hidden>
+        <label class="checkbox"><span>Можно двигать фото в любой секции</span><input class="switch" id="collage-drag-any" type="checkbox" role="switch" checked></label>
+        <button type="button" class="text-button" id="reset-settings">Сбросить настройку перетаскивания</button>
+        <p class="form-note" id="settings-status" role="status"></p>
+      </div>
+      <button type="button" class="menu-item" id="tour-settings" aria-haspopup="dialog"><svg><use href="#i-spark"/></svg>Знакомство со Студией</button>
+      <button type="button" class="menu-item" id="help-settings"><svg><use href="#i-info"/></svg>Как напечатать фото</button>
+    </div>
+    <aside class="app-strip install-strip" id="install-strip" hidden>
+      <div><strong>Установить на iPhone</strong><p>В Safari выбери «Поделиться» → «На экран “Домой”» и включи «Открыть как веб-приложение».</p></div>
+      <button type="button" class="icon-button" id="dismiss-install" aria-label="Скрыть подсказку"><svg><use href="#i-close"/></svg></button>
+    </aside>
+    <div class="version-panel">
+      <strong id="release-version"></strong>
+      <p class="form-note" id="release-status" aria-live="polite"></p>
+      <button type="button" class="text-button" id="check-update" hidden disabled>Проверить обновления</button>
+      <a href="public-privacy.html" class="text-button" target="_blank" rel="noopener">Конфиденциальность</a>
+    </div>
+  </dialog>
+  <dialog id="help-dialog" class="dialog narrow" aria-labelledby="help-title">
+    <div class="dialog-head">
+      <div><h2 id="help-title">Как напечатать фото</h2><p>Фотобумага 6″ · 100 × 148 мм · 300 dpi</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <ol class="help-list">
+      <li>Подключи принтер к устройству или сохрани файл для печати в фотолаборатории.</li>
+      <li>Выбери фото и макет. Кадр можно сдвинуть пальцем и увеличить. Для нескольких листов открой «Мой альбом» → «Печать нескольких».</li>
+      <li>Для коллажа нажми «Выбрать фото» и отметь до девяти снимков. Кнопка с четырьмя уголками покажет лист без номеров секций и декора.</li>
+      <li>Нажми «Печатать». На iPhone выбери «Поделиться для печати» → «Печать». На компьютере открой системное меню печати.</li>
+      <li>Выбери бумагу 100 × 148 мм и проверь размер изображения в предпросмотре. Для точного размера печатай без масштабирования. Экранные украшения в печать не попадут.</li>
+      <li>После печати отметь снимок через «•••». Если ведёшь учёт бумаги, спиши использованные листы в окне «Перед печатью».</li>
+    </ol>
+  </dialog>
+  <dialog id="progress-dialog" class="dialog narrow" aria-labelledby="progress-title">
+    <div class="dialog-head"><h2 id="progress-title">Готовим фото</h2></div>
+    <progress id="progress-meter" aria-labelledby="progress-title"></progress>
+    <div class="progress-footer">
+      <span id="progress-label" role="status"></span>
+      <button class="text-button" type="button" id="cancel-progress">Отменить</button>
+    </div>
+  </dialog>
+  <dialog id="print-dialog" class="dialog proof-dialog" aria-labelledby="print-title">
+    <div class="dialog-head">
+      <div><h2 id="print-title">Перед печатью</h2><p id="print-description"></p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="proof-view" id="proof-view">
+      <button class="icon-button" id="proof-prev" type="button" aria-label="Предыдущий лист"><svg><use href="#i-back"/></svg></button>
+      <button type="button" id="proof-zoom" aria-label="Рассмотреть лист крупнее"><img id="proof-image" alt=""></button>
+      <button class="icon-button" id="proof-next" type="button" aria-label="Следующий лист"><svg><use href="#i-arrow"/></svg></button>
+    </div>
+    <div class="proof-meta">
+      <span id="proof-page" aria-live="polite"></span>
+      <button type="button" id="proof-attention" class="text-button" hidden></button>
+    </div>
+    <div class="sheet-notes" id="proof-warnings" role="status" hidden></div>
+    <div class="dialog-actions proof-actions">
+      <button type="button" id="system-print" class="button primary" hidden><svg><use href="#i-print"/></svg>Открыть меню печати</button>
+      <button type="button" id="share-print" class="button primary" hidden><svg><use href="#i-share"/></svg>Поделиться для печати</button>
+      <button type="button" id="save-print" class="button secondary" hidden><svg><use href="#i-download"/></svg><span>Сохранить файл</span></button>
+    </div>
+    <p class="form-note" id="print-note" hidden></p>
+    <div id="paper-count" hidden><span></span><button type="button" id="paper-confirm" class="text-button"></button></div>
+  </dialog>
+  <dialog id="large-dialog" class="large-dialog" aria-label="Предпросмотр листа">
+    <button type="button" class="icon-button" data-close aria-label="Закрыть предпросмотр"><svg><use href="#i-close"/></svg></button>
+    <div class="detail-stage" id="detail-stage">
+      <canvas id="large-preview" role="img" aria-label="Предпросмотр отпечатка. Двойное нажатие меняет масштаб."></canvas>
+    </div>
+    <div class="detail-tools" role="group" aria-label="Масштаб просмотра">
+      <button type="button" class="icon-button" id="detail-out" aria-label="Уменьшить"><svg><use href="#i-minus"/></svg></button>
+      <button type="button" id="detail-reset" aria-label="Показать лист целиком" title="Показать лист целиком">100%</button>
+      <button type="button" class="icon-button" id="detail-in" aria-label="Увеличить"><svg><use href="#i-plus"/></svg></button>
+    </div>
+  </dialog>
+  <input type="file" id="photo-input" accept="image/*,.heic,.heif" multiple hidden>
+  <input type="file" id="audio-input" accept="audio/*,.m4a,.mp3,.webm,.ogg,.wav" hidden>
+  <input type="file" id="backup-input" accept=".json,application/json" hidden>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="print-root" id="print-root" aria-hidden="true"></div>
+  <style id="print-size"></style>
+<!--
+MIT License
+
+Copyright (c) 2009 Kazuhiko Arase
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+</body>
+</html>

@@ -6,7 +6,7 @@ const AlbumRelease = (() => {
     if (!Album.isAppleMobile() || standalone) return;
 
     const hint = document.getElementById("install-strip");
-    const key = "eto-v-albom:install-hint-dismissed";
+    const key = (document.documentElement.dataset.edition === "public" ? "eto-v-albom-public" : "eto-v-albom") + ":install-hint-dismissed";
     try {
       if (localStorage.getItem(key) === "1") return;
     } catch {

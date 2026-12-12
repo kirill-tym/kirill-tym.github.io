@@ -11,6 +11,7 @@ const useIcon = name => {
 };
 
 const DEFAULT_COLLAGE_DRAG_ANY = true;
+const publicEdition = document.documentElement.dataset.edition === "public";
 const state = {
   db: null, cards: [], trash: [], selected: null, filter: "pending", partner: null,
   settings: { layout: "caption", paper: "white", orientation: "auto", collage: null, collageDragAny: DEFAULT_COLLAGE_DRAG_ANY }, busy: false,
@@ -608,10 +609,12 @@ function queuePreview() {
   }));
 }
 
-async function sheetReady() {
+async function sheetReady(parent = null) {
   const rendering = previewReady;
   await rendering;
-  return previewGeometry && rendering === previewReady && !document.querySelector("dialog[open]");
+  const dialogs = document.querySelectorAll("dialog[open]");
+  const sameView = parent ? dialogs.length === 1 && dialogs[0] === parent : dialogs.length === 0;
+  return previewGeometry && rendering === previewReady && sameView;
 }
 
 function refresh() {
@@ -851,7 +854,7 @@ async function preparePrint(sheets, name) {
   } else {
     await prepareDesktopPrint(pages);
   }
-  byId("print-description").textContent = "Xiaomi 1S · фотобумага 4 × 6″";
+  byId("print-description").textContent = publicEdition ? "Фотобумага 100 × 148 мм · 300 dpi" : "Xiaomi 1S · фотобумага 4 × 6″";
   Studio.proof(sheets.length);
   byId("print-dialog").showModal();
   byId("print-dialog").scrollTop = 0;
@@ -1837,7 +1840,7 @@ function refreshSamples(last) {
 
 async function start() {
   try {
-    state.db = await Album.openDB();
+    state.db = await Album.openDB(publicEdition ? "eto-v-albom-public" : "eto-v-albom");
     const [cards, hasSeed, last, drafts] = await Promise.all([
       Album.readStore(state.db, "cards"), Album.readStore(state.db, "settings", "seed"),
       Album.readStore(state.db, "settings", "editor"), Album.readStore(state.db, "settings", "collageDrafts")

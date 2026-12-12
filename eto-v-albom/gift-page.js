@@ -141,6 +141,41 @@ function display(index) {
   }
 }
 
+function enableSlides() {
+  const play=element("book-play");
+  let timer=0;
+  function pause() {
+    clearTimeout(timer);
+    timer=0;
+    play.setAttribute("aria-pressed","false");
+    play.querySelector("span").textContent="Слайд-шоу";
+  }
+  function schedule() {
+    if (position>=cards.length-1 || document.hidden) {pause();return;}
+    const c=cards[position];
+    const length=(c.caption+c.myMemory+c.otherMemory).trim().length;
+    timer=setTimeout(()=>{
+      if (!audio.paused || document.hidden) {pause();return;}
+      display(position+1);
+      schedule();
+    }, Math.max(5200,Math.min(24000,2200+length*64)));
+  }
+  play.onclick=()=>{
+    if (timer) {pause();return;}
+    if (position===cards.length-1) display(0);
+    audio.pause();
+    play.setAttribute("aria-pressed","true");
+    play.querySelector("span").textContent="Пауза";
+    schedule();
+  };
+  // Leave time to read a story, and never cut off an active voice message.
+  audio.addEventListener("play",pause);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
+  window.addEventListener("pagehide",pause);
+  element("gift-card").addEventListener("pointerdown",pause);
+  return index=>{pause();display(index);};
+}
+
 async function openGift() {
   const result = await AlbumGifts.read(true);
   if (result.lockedUntil) {
@@ -161,12 +196,14 @@ async function openGift() {
     element("book-title").textContent = result.title;
     element("book-nav").hidden = false;
     element("book-nav").querySelector("nav").hidden = cards.length <= 1;
-    element("book-prev").onclick = () => display(position-1);
-    element("book-next").onclick = () => display(position+1);
+    const move=enableSlides();
+    element("book-prev").onclick = () => move(position-1);
+    element("book-next").onclick = () => move(position+1);
     document.addEventListener("keydown",event => {
       if (event.target.matches("input,audio")) return;
-      if (event.key==="ArrowRight")display(position+1);
-      if (event.key==="ArrowLeft")display(position-1);
+      if (event.key==="ArrowRight")move(position+1);
+      if (event.key==="ArrowLeft")move(position-1);
+      if (event.key==="Escape")element("book-play").matches('[aria-pressed=true]') && element("book-play").click();
     });
     let from=null;
     const cover=element("gift-photo").parentElement;
@@ -176,7 +213,7 @@ async function openGift() {
       const dx=e.changedTouches[0].clientX-from.clientX;
       const dy=e.changedTouches[0].clientY-from.clientY;
       from=null;
-      if(Math.abs(dx)>52&&Math.abs(dx)>Math.abs(dy)*1.3) display(position+(dx<0?1:-1));
+      if(Math.abs(dx)>52&&Math.abs(dx)>Math.abs(dy)*1.3) move(position+(dx<0?1:-1));
     },{passive:true});
   }
   display(0);

@@ -117,7 +117,7 @@ const PhotoLab=(()=>{
     if(!current() || state.settings.layout==="custom")return;
     const pane=textElement("div","","studio-links photo-links");
     pane.append(section("Текущий снимок"));
-    menu(pane,"Обработка","Цвет, лица и границы","tune",open,"studio-retouch");
+    menu(pane,"Обработка","Цвет, лица и границы","tune",()=>open(body.closest("dialog")),"studio-retouch");
     menu(pane,"Свой почерк","Подпись от руки","pen",sign,"studio-ink");
     body.insertBefore(pane,body.querySelector(".studio-links"));
   }
@@ -188,10 +188,10 @@ const PhotoLab=(()=>{
     draw();
   }
 
-  async function open() {
+  async function open(parent=null) {
     const card=current();
     if (!card || state.settings.layout==="custom")return;
-    if (!await sheetReady() || current()!==card || !previewGeometry?.primary) return;
+    if (!await sheetReady(parent) || current()!==card || !previewGeometry?.primary) return;
     const frame=previewGeometry.primary.frame;
     const d=panel("lab-dialog","Обработка фото","","studio-wide lab-dialog");
     const preview=textElement("div","","lab-sample");

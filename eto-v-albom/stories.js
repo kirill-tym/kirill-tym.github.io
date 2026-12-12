@@ -87,7 +87,7 @@ const SharedBook=(()=>{
     const b=button("",()=>publish(album,cards),"book-control","qr");
     b.id="book-qr";
     const title=textElement("span",album.link?"Управление QR альбома":"Один QR для всего альбома");
-    title.append(textElement("small",album.link?"Обновить, напечатать обложку или отключить ссылку":"Фотографии, голос и истории на одной странице"));
+    title.append(textElement("small",album.link?"Обновить, напечатать обложку или отключить ссылку":"Слайд-шоу, голос и истории на одной странице"));
     b.append(title,useIcon("arrow"));
     parent.insertBefore(b,parent.querySelector(".studio-grid")||null);
   }

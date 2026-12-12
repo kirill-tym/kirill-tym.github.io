@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-edition="family">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="2.9.0">
+  <meta name="album-version" content="3.0.0">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -624,6 +624,7 @@
   <dialog id="files-dialog" class="dialog narrow" aria-labelledby="files-title">
     <div class="dialog-head">
       <h2 id="files-title">Настройки</h2>
+      <span class="edition-note">для сестрёнки</span>
       <button type="button" class="icon-button" data-close aria-label="Закрыть настройки"><svg><use href="#i-close"/></svg></button>
     </div>
     <label class="decor-setting" for="show-decor">
@@ -647,6 +648,7 @@
         <button type="button" class="text-button" id="reset-settings">Сбросить настройку перетаскивания</button>
         <p class="form-note" id="settings-status" role="status"></p>
       </div>
+      <button type="button" class="menu-item" id="tour-settings" aria-haspopup="dialog"><svg><use href="#i-spark"/></svg>Знакомство со Студией</button>
       <button type="button" class="menu-item" id="help-settings"><svg><use href="#i-info"/></svg>Как печатать на Xiaomi 1S</button>
     </div>
     <aside class="app-strip install-strip" id="install-strip" hidden>
@@ -670,7 +672,8 @@
       <li>Выбери фото и макет. Кадр можно сдвинуть пальцем и увеличить. Для нескольких листов открой «Мой альбом» → «Печать нескольких».</li>
       <li>Для коллажа нажми «Выбрать фото» и отметь до девяти снимков. Кнопка с четырьмя уголками покажет лист без номеров секций и декора.</li>
       <li>Нажми «Печатать». На iPhone выбери «Поделиться для печати» → «Печать». На Mac открой системное меню печати.</li>
-      <li>Выбери Xiaomi, проверь размер бумаги 4 × 6″ и границы фото в предпросмотре. После печати отметь снимок через «•••».</li>
+      <li>Выбери Xiaomi, проверь размер бумаги 4 × 6″ и границы фото в предпросмотре. Экранные украшения в печать не попадут.</li>
+      <li>После печати отметь снимок через «•••». Если ведёшь учёт бумаги, спиши использованные листы в окне «Перед печатью».</li>
     </ol>
   </dialog>
   <dialog id="progress-dialog" class="dialog narrow" aria-labelledby="progress-title">

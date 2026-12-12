@@ -1,11 +1,11 @@
 "use strict";
 
 const RELEASE = {
-  "id": "4fa4c4f9027ebfd931e42c7c",
+  "id": "4e7152ff533ac78558d45602",
   "files": {
     "album-core.js": "213f51a1b1c646cae59fe60ae7fc9c0de0c63bec3a0f3175db4529a232156e56",
     "album.webmanifest": "8df2370900379e962bbcd45961b8130c0a7f44a0ef21d9c38d72a140fde4a744",
-    "app.js": "65b82bb4a4a633fd82623aa88bc49d29c347602ee124a94340b9ee93c6c3b1e9",
+    "app.js": "5fc928ea11fe386464243ffa37f48b6559fc61b5a0d459e1516c8cebdd8e4e6d",
     "apple-touch-icon.png": "0dd3fb89869766fa9d7e9c3550fe1087c2080c72c6768bad68adf12df267029f",
     "brand.svg": "23a2432d6bfba7b66e0d2fe0b141812e97f09f03828ae38c784e8339d5895eab",
     "collage-editor.js": "9cb2673bc3902da7ed3a0c0bc45650c0a788677244eab20bf8201df33cecd566",
@@ -37,15 +37,15 @@ const RELEASE = {
     "fonts/marck-script-cyrillic.woff2": "457f5ae9dd211fb276e605a4ce3ecb35cbe1aee8bb1a54698c81d7834873ed06",
     "fonts/marck-script-latin.woff2": "b32acf77642711e18c14d57aabeefa02ee25664a7f40929ee5f72396557b6e76",
     "fonts.css": "30936501d95c94b3f32af44bd26448a8733dd653d6ecb65f6658bc6387f501b8",
-    "gift-page.css": "c64d3ab48c0795040b5306cd9c704009852a5a64cf1f3b6a4dc2e359d635839e",
-    "gift-page.js": "cfb4d150b40b6675a20666c6c83cd6beb3865372ec55f18f76aa7e796b54cc58",
+    "gift-page.css": "075531d99e0b264253392c6bec0594d58fadc639e111f646044a6b3229af6aed",
+    "gift-page.js": "e90175f840346b33e4367e04d189880e3b9b48cef94871c7cdcadef51e1e272a",
     "gift-share.js": "c5341e7c2d8eede4c2091ad10fda4382ed2474c8e26f61cce2a4ade4e651d5cf",
     "gift-stationery.css": "72ec77ed8a471cfbbfa320232d385daef777adfe602f7614b079fe5e776c0fc0",
-    "gift.html": "9d155afe64baa24c52d1413a79f69f1192378d2d6ba1c72e2c37597a10818550",
+    "gift.html": "8651a53ce468824e11d7301d51d2bef5d0ef1aa7b856063d7fa3980714191ee4",
     "grain.svg": "dd6d580d0728283b4bee8804becf4acc18dcd2bace3487f55790674ec909bd10",
     "icon-large.png": "8c83f6d1cd33ee3eb8e5b1b898feddf54252f9c2e841666a5467e5bfcb466e59",
     "icon.png": "7e1ecdfdbce8867add0c1ea282d741c913f8f686f8345d80787fd6d93dfebb30",
-    "index.html": "09bec49232ae526dd2a27ac4dd2f98d0e57bef5dde964a847f453028cbdc073d",
+    "index.html": "a66c17e31611e99f580a7dabaf4eceecdc52e1fefa62810610b69c83cd52f59f",
     "keepsakes/balloon.webp": "834c178f8ee7e3c3bdb8809a17087c53c448cf61cce550c588a9feb08c3ffcf2",
     "keepsakes/chamomile.webp": "395d4746fcc47f6156e1ed06c4ab909209a7a6f8362e1541445c4a45b103dc96",
     "keepsakes/coast.webp": "4480a599c3909d9291e77fda793b666a86f1b96d6f07182230be080fb2912168",
@@ -59,24 +59,27 @@ const RELEASE = {
     "keepsakes/seasons.webp": "69db57f15885c2592ccb827ed412ab4889e6733756a028c8b219a689d53fefd2",
     "keepsakes/underline.svg": "4fe74dc18f3ea3726ee57ca5ea34f031e71a862a2fc2a5fd420201dee04bdbea",
     "photo-lab.css": "f46f2bcc67fb7f14b83894a3f1bcfabd4c461097f99ad2f945434c674b7561b9",
-    "photo-lab.js": "9d0b0a59c11993ccd88cc764b3f41c0785fc8f20d93052babdc77bf55942b101",
+    "photo-lab.js": "929d9d38eeba61e95bb004c2a6d2b5c4f951cfe0164d465766feff40cc045f64",
     "photo-pixels.js": "49374ff97f615c794e23673ad5243ba24305bd9f40c4fdb3efe843ad0b7015ca",
     "photo-worker.js": "bc14cf2a67f995ecf3ce32adc757f8e642f0560c69aaebe7a8b8ea286975108f",
     "print-layouts.js": "7c52421f0111f4e6b5b8b4183cbc7007a98def8d0c2cafc4dc1c5f625bb9bf84",
     "print-review.js": "3af0e91e28cdf55b2245ceedca59b41c22374db150700523ec1cf6db4ab7a11a",
-    "print-studio.css": "ac8e581a16da93a19bf2057b0c9b3444a0c3cad46eb21022675bbdb399228d45",
+    "print-studio.css": "fe709f82145ba6e7a2e881915a9b200cf64d654918730cc52e2ed1fa9f482b20",
     "print-studio.js": "a743e99fd49465d11a3bf876c64eac4adb23073b0033fda936715688a0df66db",
     "privacy.html": "6ed83f7876ed1b9c3d3393ab9e09df4af47f432e35b4b8268879feaf0d89129b",
+    "public-privacy.html": "5d188eb8140dc9cb0fe2c06356f286e48177bfd1e414e93c6fb7211b1f86931c",
+    "public.html": "751c911e66e6c5081fd9b5d4892ff90ab036003a406d00a20c7db433e9300e5c",
+    "public.webmanifest": "c11478177cfacbb70e03e36790f7ef7eb49a5a4bcd5e9b72f3758380bc070229",
     "qrcode.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
     "stationery.css": "6f0ab0fa1f00383473afcacba95705fd88041e37de9294fe6f89af9c635a302c",
     "stories.css": "4bd246049a7558e8cc6e22d17b14e4f0fc3e457fc4ca62267cb45f8c12d45fc9",
-    "stories.js": "06e0b72ea7088e3fb6c586d1962a69bb0b8ab009528bcd9737de191be78ca49a",
-    "studio.css": "56e47bdfbfd6d5ab7c35a462cbc1de6a3517682fff789f527e803698626588f5",
-    "studio.js": "dbf451e25cab974c3a3083cdd3aa4e627f2ee5a542c54b136a52b17d512819c2",
+    "stories.js": "c97a7eeecd51a45512fd720505bf1f66ef9259673af03534795c1c5c30a37f2c",
+    "studio.css": "bd9cc2550e98da1540790e7bdf591827255bc14e940d079552711becf80f8843",
+    "studio.js": "5f117cf284d11e7dc6c40638cfc2eafa5234b6e6bfb21f4dee99716df6dc6879",
     "styles.css": "56eb51f1a2cbcc1d71e62932ad570dc3a67ec546116636aefc0733322a0a9254",
-    "themes.css": "b1aa12bea3d6c2c0dee2206bc4a8d39370a9cf1f9ad364f0f381ebeefc2d17c5",
+    "themes.css": "f421a1947339ee9c61018770b98e993342f53eafae82c443fff40f6e4e9dd1e2",
     "themes.js": "54c8d342ba3b58b51348af78bbec528d38e841c570f4e7802cf9c894ba4fb30f",
-    "updates.js": "2b234c2b3169e08d8bc10db1f0674cd15484c94f7064ebf68003c5fd8e04e36a",
+    "updates.js": "1d155e0a6f1c2758d43cc90e473a42597a44a6431b529d17bc036f0031f25e26",
     "vendor/facefinder.bin": "d8014993e7298c7b1865d1f8b855d6dbf4ec5c808bf879e2091ab6837abf90cd",
     "vendor/pico.min.js": "2cada9500d80f36d72646173f0063f12b5ff50d0a40876418048d5af47a41456",
     "vendor/time-lock.js": "e7d104a54abd5d51e49fd11eff8a183349c7b1490da99fe31d6c154d3e1fc24e"
@@ -149,6 +152,8 @@ self.addEventListener("fetch", event => {
   if (url.origin !== scope.origin) return;
   if (request.mode === "navigate" && [scope.pathname, indexURL.pathname].includes(url.pathname)) {
     event.respondWith(cachedOrNetwork(indexURL.href, request));
+  } else if (request.mode === "navigate" && url.pathname.endsWith(".html") && assets.has(url.origin + url.pathname)) {
+    event.respondWith(cachedOrNetwork(url.origin + url.pathname, request));
   } else if (assets.has(url.href)) {
     event.respondWith(cachedOrNetwork(url.href, request));
   }

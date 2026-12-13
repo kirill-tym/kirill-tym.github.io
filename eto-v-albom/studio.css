@@ -132,9 +132,12 @@
 @media(max-width:900px) {
   #open-studio { padding:0 }
 }
+@media(max-width:780px), (max-width:980px) and (max-height:525px) {
+  #open-studio { padding:0 }
+  #open-studio span { display:none }
+}
 @media(max-width:780px) {
   .dialog.atelier:not(.collage-dialog) { width:min(100%,620px); max-height:94dvh }
-  #open-studio span { display:none }
   .atelier .dialog-head h2 { font-size:23px }
   .atelier .menu-item { font-size:14px; padding:9px 5px }
   .atelier .dialog-head { margin-bottom:13px }

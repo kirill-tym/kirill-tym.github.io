@@ -1092,12 +1092,13 @@ function renderGiftShare(card) {
   Album.drawQR(context, link, { x: 0, y: 0, size: canvas.width });
 }
 
-function openMemory() {
-  const card = current();
+function openMemory({ tutorial = false } = {}) {
+  // The tour uses a disposable example. No personal text, Drive login or audio.
+  const card = tutorial ? seed()[0] : current();
   if (!card) return;
-  state.memory = card.id;
+  state.memory = tutorial ? null : card.id;
   state.surprise = !!card.surprise;
-  byId("memory-card-name").textContent = titleFor(card);
+  byId("memory-card-name").textContent = tutorial ? "Пример" : titleFor(card);
   byId("memory-preview").src = thumb(card);
   byId("my-memory").value = card.myMemory;
   byId("other-memory").value = card.otherMemory;
@@ -1111,7 +1112,7 @@ function openMemory() {
   renderMemory(card);
   byId("memory-dialog").showModal();
   byId("memory-dialog").scrollTop = 0;
-  if (!state.surprise) prepareDrive();
+  if (!tutorial && !state.surprise) prepareDrive();
 }
 
 function prepareDrive() {
@@ -1886,6 +1887,7 @@ async function start() {
     canReload: () => state.db && !state.storageFailed && !pendingEdits.size && !state.saving && !state.busy &&
       !state.recording && !state.recordingPending && !drag && !document.querySelector("dialog[open]")
   });
+  QuickTour.mount();
 }
 
 const mainPaper = CollageEditor.bindPalette(byId("palette"), paper => changeSettings({ paper }));

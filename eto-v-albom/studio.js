@@ -494,7 +494,7 @@ const Studio = (() => {
         state.settings = { ...state.settings, layout: "custom", paper, collage: Album.normalizeCollage(collage) };
         saveSettings();
         refresh();
-        collageEditor.open(null, true);
+        collageEditor.open(null, { exactProject:true });
       }, "project-card");
       const thumbs = textElement("span", "", "project-thumbs");
       for (const c of cards.slice(0, 3)) thumbs.append(thumbElement(c));

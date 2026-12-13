@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="3.0.0">
+  <meta name="album-version" content="3.0.1">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="photo-lab.css" media="screen">
   <link rel="stylesheet" href="themes.css" media="screen">
   <link rel="stylesheet" href="stories.css" media="screen">
+  <link rel="stylesheet" href="quick-tour.css" media="screen">
   <script src="themes.js"></script>
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
@@ -37,6 +38,7 @@
   <script defer src="photo-lab.js"></script>
   <script defer src="stories.js"></script>
   <script defer src="drive-vault.js"></script>
+  <script defer src="quick-tour.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body class="editor-page">
@@ -155,6 +157,7 @@
       <div class="top-actions">
         <button type="button" class="text-button" id="open-studio" aria-label="Студия" title="Студия" aria-haspopup="dialog" disabled><svg><use href="#i-spark"/></svg><span>Студия</span></button>
         <button type="button" class="text-button my-album" id="open-album" aria-label="Мой альбом" aria-haspopup="dialog"><svg><use href="#i-album"/></svg><span>Мой альбом</span></button>
+        <button type="button" class="icon-button" id="open-tour" aria-label="Пройти обучение" title="Пройти обучение" aria-haspopup="dialog" aria-controls="quick-tour" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.35 9.4a2.68 2.68 0 0 1 5.32.24c0 2.26-2.67 2.32-2.67 4.12"/><circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none"/></svg></button>
         <button type="button" class="icon-button" id="open-files" aria-label="Настройки и файлы альбома" title="Настройки и файлы альбома" aria-haspopup="dialog"><svg><use href="#i-settings"/></svg></button>
         <span class="divider"></span>
         <button class="button dark" id="add-photos" type="button" aria-label="Добавить фото" disabled><svg><use href="#i-plus"/></svg><span>Добавить фото</span></button>
@@ -722,6 +725,26 @@
   <input type="file" id="audio-input" accept="audio/*,.m4a,.mp3,.webm,.ogg,.wav" hidden>
   <input type="file" id="backup-input" accept=".json,application/json" hidden>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="quick-tour" aria-labelledby="tour-title" aria-describedby="tour-count tour-copy">
+    <div id="tour-spot">
+      <button type="button" id="tour-tap" aria-labelledby="tour-title" aria-describedby="tour-count tour-copy"></button>
+    </div>
+    <div id="tour-note">
+      <div class="tour-heading">
+        <span id="tour-count"></span>
+        <span id="tour-dots" aria-hidden="true"></span>
+        <button type="button" id="tour-skip">Пропустить</button>
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        <h2 id="tour-title"></h2>
+        <p id="tour-copy"></p>
+      </div>
+      <div id="tour-actions" hidden>
+        <button type="button" id="tour-back"><svg aria-hidden="true"><use href="#i-back"/></svg>Назад</button>
+        <button type="button" id="tour-next" class="button dark compact"><span>Дальше</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div>
+    </div>
+  </dialog>
   <div class="print-root" id="print-root" aria-hidden="true"></div>
   <style id="print-size"></style>
 <!--

@@ -89,6 +89,7 @@ const CollageEditor = (() => {
     let merged = "";
     let importing = false;
     let applied = false;
+    let tutorial = false;
     const photoButtons = new Map();
     const album = new Map();
     let markedPhotos = new Set();
@@ -190,7 +191,7 @@ const CollageEditor = (() => {
 
     function persist() {
       const value = history[cursor]?.value;
-      if (!value || applied) return;
+      if (!value || applied || tutorial) return;
       saveDraft(value === initial ? null : JSON.parse(value));
     }
 
@@ -905,7 +906,7 @@ const CollageEditor = (() => {
       if (draft && !expand.disabled && !importing) SheetDetail.open(canvas);
     };
     apply.addEventListener("click", () => {
-      if (!draft || apply.disabled || importing) return;
+      if (!draft || apply.disabled || importing || tutorial) return;
       onApply(Album.normalizeCollage(draft), draft.paper);
       applied = true;
       saveDraft(null);
@@ -920,7 +921,7 @@ const CollageEditor = (() => {
       if (dialog.open) return;
       stopDrag();
       setSwapping(false);
-      if (!applied && getDraft()) notice("Черновик останется в редакторе коллажа.");
+      if (!tutorial && !applied && getDraft()) notice("Черновик останется в редакторе коллажа.");
       renderedPage = null;
       renderedImages = [];
       movingPhoto = undefined;
@@ -935,8 +936,9 @@ const CollageEditor = (() => {
       ++revision;
     });
 
-    function open(sectionIndex = null, exactProject = false) {
+    function open(sectionIndex = null, options = {}) {
       if (dialog.open) return;
+      tutorial = !!options.tutorial;
       indexPhotos();
       const settings = getSettings();
       draft = { ...Album.normalizeCollage(settings.collage), paper: Album.paperChoice(settings.paper) };
@@ -954,7 +956,7 @@ const CollageEditor = (() => {
         : "Выбери секцию, затем перетащи фото или увеличь его двумя пальцами.";
       fillSlots();
       resetHistory();
-      const saved = exactProject ? null : getDraft();
+      const saved = options.exactProject || tutorial ? null : getDraft();
       if (saved) {
         draft = { ...Album.normalizeCollage(saved), paper: Album.paperChoice(saved.paper) };
         fillSlots();

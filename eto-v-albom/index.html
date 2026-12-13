@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="3.0.1">
+  <meta name="album-version" content="3.0.2">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -728,10 +728,12 @@
   <dialog id="quick-tour" aria-labelledby="tour-title" aria-describedby="tour-count tour-copy">
     <div id="tour-spot">
       <button type="button" id="tour-tap" aria-labelledby="tour-title" aria-describedby="tour-count tour-copy"></button>
+      <div id="tour-targets" hidden></div>
     </div>
     <div id="tour-note">
       <div class="tour-heading">
-        <span id="tour-count"></span>
+        <button type="button" id="tour-back" aria-label="Назад" title="Назад" hidden><svg aria-hidden="true"><use href="#i-back"/></svg></button>
+        <button type="button" id="tour-topics" title="Все темы"><span id="tour-count"></span><svg aria-hidden="true"><use href="#i-down"/></svg></button>
         <span id="tour-dots" aria-hidden="true"></span>
         <button type="button" id="tour-skip">Пропустить</button>
       </div>
@@ -739,8 +741,9 @@
         <h2 id="tour-title"></h2>
         <p id="tour-copy"></p>
       </div>
+      <div id="tour-choices" hidden></div>
       <div id="tour-actions" hidden>
-        <button type="button" id="tour-back"><svg aria-hidden="true"><use href="#i-back"/></svg>Назад</button>
+        <button type="button" id="tour-again" hidden>Другой шрифт</button>
         <button type="button" id="tour-next" class="button dark compact"><span>Дальше</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
       </div>
     </div>

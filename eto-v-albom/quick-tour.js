@@ -1,193 +1,539 @@
 "use strict";
 
-// One short, hands-on introduction per edition and browser. Keep this key
-// stable across future releases. It is a UI preference, never an album edit.
+// A lesson always uses the real controls and renderer. Only our example
+// editor is allowed to receive edits, never the album that was open on entry.
 const QuickTour = (() => {
   const get = id => document.getElementById(id);
-  const key = (document.documentElement.dataset.edition === "public" ? "eto-v-albom-public" : "eto-v-albom") + ":quick-tour-v1";
-  const guide = get("quick-tour");
-  const note = get("tour-note");
-  const spot = get("tour-spot");
-  const tap = get("tour-tap");
-  const next = get("tour-next");
+  const find = selector => document.querySelector(selector);
+  const all = selector => Array.from(document.querySelectorAll(selector));
+  const key = (document.documentElement.dataset.edition === "public" ? "eto-v-albom-public" : "eto-v-albom") + ":quick-tour-v2";
+  const guide = get("quick-tour"), note = get("tour-note"), spot = get("tour-spot");
+  const tap = get("tour-tap"), next = get("tour-next"), back = get("tour-back");
+  const targets = get("tour-targets"), choices = get("tour-choices"), topics = get("tour-topics");
   const help = get("open-tour");
-  const visible = el => el && el.getClientRects().length && !el.disabled;
+  const compact = matchMedia("(max-width:780px), (max-width:980px) and (max-height:525px)");
   const limit = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
-  let steps = [], index = 0, panel = null, previous = null;
-  let frame = 0, observer = null, started = false;
-  const studio = {
-    id:"studio", target:() => get("open-studio"), prompt:"Нажми на звёздочки",
-    open:() => get("open-studio").click(), panel:"studio-home", area:".print-launch",
-    title:"Студия", copy:"Здесь 7 форматов печати. Для коллажа открой «Макет»."
+  const visible = el => el && el.getClientRects().length && !el.disabled;
+  const press = el => el.click();
+  const input = (el, value, event = "input") => {
+    el.value = value;
+    el.dispatchEvent(new Event(event, { bubbles:true }));
   };
-  const album = {
-    id:"album", target:() => get("open-album"), prompt:"Открой «Мой альбом»",
-    open:() => get("open-album").click(), panel:"album-dialog", area:".dialog-actions",
-    title:"Твои фотографии", copy:"Добавляй фото через «+». Рядом — печать подборки."
+  const picked = () => all('#picker-photos [aria-pressed="true"]').sort((a,b) => a.dataset.order - b.dataset.order);
+  const slot = () => find('#collage-slots [aria-pressed="true"]')?.dataset.slot;
+  const selection = () => picked().length;
+  const topicsList = [
+    { name:"Фото", title:"Фото и кадрирование", icon:"photo", steps:[
+      { id:"add", target:"#add-photos", title:"Добавь фото через «+»", copy:"Потренируемся на примерах. Твой альбом не изменится." },
+      { id:"album", target:"#open-album", title:"Открой «Мой альбом»", copy:"Здесь собраны все твои снимки." },
+      { id:"photo", screen:"album", target:"#album-photos", group:"[data-id]", title:"Выбери любое фото", action:press },
+      { id:"zoom", target:"#zoom-in", title:"Приблизь снимок", action:press },
+      { id:"move", target:"#preview", type:"drag", title:"Подвинь фото в рамке", copy:"Потяни пальцем или мышью." }
+    ]},
+    { name:"Подпись", title:"Подпись, шрифт и дата", icon:"type", steps:[
+      { id:"text-tab", mobile:true, target:'button[data-tool="caption"]', title:"Открой «Подпись»" },
+      { id:"text", tool:"caption", target:"#caption", title:"Нажми на поле подписи", copy:"Вставим «Наше лето» для примера.",
+        action:el => input(el, "Наше лето") },
+      { id:"date", tool:"caption", target:"#date-row .checkbox", title:"Спрячь дату", copy:"Слева можно выбрать другой день.",
+        action:() => get("date-visible").click() },
+      { id:"font", tool:"caption", target:".font-select", title:"Открой список шрифтов" },
+      { id:"styles", tool:"caption", target:".font-select", type:"fonts", title:"Выбери шрифт",
+        copy:"«Свой почерк» — для подписи пальцем." },
+      { id:"label", target:"#preview", type:"info", title:() => "Шрифт «" + get("font-name").textContent + "»",
+        copy:"В коллаже сохранится этот же шрифт." }
+    ]},
+    { name:"Ещё", title:"QR и Студия", icon:"spark", steps:[
+      { id:"message", target:() => compact.matches ? get("mobile-memory") : get("open-memory"), title:"Открой QR-код" },
+      { id:"voice", screen:"message", target:"#recording-tools .audio-actions", type:"info",
+        title:"Голос за кадром", copy:"Запиши голос или добавь текст. Их откроют по QR на снимке." },
+      { id:"studio", target:"#open-studio", title:"Нажми на звёздочки" },
+      { id:"formats", screen:"studio", target:"#studio-home[open] .print-launch", type:"info",
+        title:"Здесь ещё 7 форматов", copy:"Например, календарь, открытка и фотополоски." }
+    ]},
+    { name:"Коллаж", title:"Как собрать коллаж", icon:"layout", steps:[
+      { id:"layout-tab", mobile:true, target:'button[data-tool="layout"]', title:"Открой «Макет»" },
+      { id:"collage", tool:"layout", target:'#layout-options [data-layout="custom"]', title:"Выбери «Коллаж»" },
+      { id:"pick", screen:"collage", target:"#collage-pick", title:"Открой «Выбрать фото»", copy:"На один лист поместится до 9 снимков." },
+      { id:"third", screen:"picker", target:"#picker-photos", group:"[data-pick]",
+        title:() => ["Выбери три фото","Ещё два фото","Добавь третий кадр"][selection()],
+        copy:"Цифры — порядок фото. Ещё одно нажатие снимет выбор.", action:press },
+      { id:"build", screen:"picker", target:"#picker-apply", title:"Собери коллаж", copy:"Сайт сам подберёт раскладку.", action:press },
+      { id:"template", screen:"collage", target:"#collage-templates", group:"[data-template]",
+        title:"Попробуй другую схему", copy:"«Подобрать макет» расставит фото за тебя.", action:press },
+      { id:"paper", screen:"collage", target:"#collage-palette", group:"[data-paper]",
+        title:"Выбери цвет бумаги", copy:"Фон будет виден и на отпечатке.", action:press },
+      { id:"section", screen:"collage", target:"#collage-hitboxes", group:"[data-slot]",
+        title:"Нажми на любой кадр", copy:"У каждой секции свои настройки.", action:press },
+      { id:"swap", screen:"collage", target:"#collage-swap", title:"Нажми «Поменять местами»", action:press },
+      { id:"exchange", screen:"collage", target:"#collage-hitboxes", group:"[data-slot]",
+        title:"Выбери другой кадр", copy:"Он поменяется местами с выбранным.", action:press },
+      { id:"scale", screen:"collage", target:"#collage-zoom-control", type:"range",
+        title:"Подвигай ползунок", copy:"Приблизится только выбранный кадр." },
+      { id:"section-text", screen:"collage", target:"#collage-caption",
+        title:"Подпиши этот кадр", copy:"Текст изменится только в коллаже.", action:el => input(el, "Любимый момент") },
+      { id:"section-date", screen:"collage", target:".collage-timestamp .collage-caption-switch",
+        title:() => get("collage-date-enabled").checked ? "Спрячь дату кадра" : "Покажи дату кадра",
+        copy:"Для каждой секции можно указать и время.", action:() => get("collage-date-enabled").click() },
+      { id:"project", screen:"collage", target:"#store-collage", type:"info",
+        title:"Закладка сохранит проект", copy:"Ищи его в разделе «Студия» → «Проекты»." },
+      { id:"apply", screen:"collage", target:"#collage-apply", title:"Примени коллаж",
+        copy:"Чтобы снова открыть редактор, коснись любого кадра.", action:press }
+    ]},
+    { name:"Печать", title:"Печать и сохранение", icon:"print", steps:[
+      { id:"expand", target:"#expand", title:"Нажми на четыре уголка", copy:"Проверим лист перед печатью." },
+      { id:"proof", screen:"proof", target:"#large-preview", type:"info", title:"Так выйдет на бумаге",
+        copy:"Подписи и фон напечатаются. Декор останется на экране." },
+      { id:"save", target:"#save-as", title:"Открой «Сохранить»", copy:"«Печатать» рядом. Пока посмотрим форматы." },
+      { id:"files", screen:"save", target:"#save-dialog .menu-actions", type:"info", title:"JPG — фото, PDF — лист",
+        copy:"Повторить любую тему можно по кнопке «?»." }
+    ]}
+  ];
+  const screens = {
+    album:   { id:"album-dialog", show:() => get("open-album").click() },
+    message: { id:"memory-dialog", show:() => openMemory({ tutorial:true }) },
+    studio:  { id:"studio-home", show:() => get("open-studio").click() },
+    collage: { id:"collage-dialog", show:() => find('#layout-options [data-layout="custom"]').click() },
+    picker:  { id:"collage-picker", show:() => get("collage-pick").click() },
+    proof:   { id:"large-dialog", show:() => SheetDetail.open(preview) },
+    save:    { id:"save-dialog", show:() => showSaveOptions() }
   };
-  const message = {
-    id:"message", target:() => visible(get("mobile-memory")) ? get("mobile-memory") : get("open-memory"),
-    prompt:"Нажми на QR-код", open:() => openMemory({ tutorial:true }),
-    panel:"memory-dialog", area:"#recording-tools .audio-actions",
-    title:"Послание на фото", copy:"Текст и голос откроются по QR на снимке."
+  let session = null, step = null, chapter = null, only = false;
+  let frame = 0, observer = null, started = false, moving = false;
+  let undo = [], controls = [], pan = null, entry = null;
+  const recap = { id:"result", screen:"proof", target:"#large-preview", type:"info",
+    title:"Твой коллаж готов", copy:"В альбоме нажми на кадр, чтобы снова его изменить." };
+  const steps = () => {
+    const sequence = chapter.steps.filter(item => !item.mobile || compact.matches);
+    if (only && chapter.icon === "layout") sequence.push(recap);
+    return sequence;
   };
-  const collage = {
-    id:"collage", target:() => get("edit-collage"), prompt:"Нажми «Изменить коллаж»",
-    open:() => collageEditor.open(null, { tutorial:true }), panel:"collage-dialog", area:".collage-quick",
-    title:"Коллаж", copy:"Выбери до 9 фото. «Подобрать макет» расставит их на листе."
-  };
-  const settings = {
-    id:"settings", target:() => get("open-files"), prompt:"Нажми на шестерёнку",
-    open:() => get("open-files").click(), panel:"files-dialog", area:".decor-setting",
-    title:"Декор альбома", copy:"Здесь можно убрать украшения. На бумагу они не попадут."
-  };
-  const proof = {
-    id:"proof", target:() => get("expand"), prompt:"Нажми на четыре уголка",
-    open:() => SheetDetail.open(preview), panel:"large-dialog", area:"#large-preview",
-    title:"Так выглядит отпечаток", copy:"Декор не печатается. Нажми «?», чтобы повторить тур."
-  };
+  const label = value => typeof value === "function" ? value() : value || "";
+  const target = () => typeof step.target === "function" ? step.target() : find(step.target);
+  const hasNext = () => step !== steps().at(-1) || (!only && chapter !== topicsList.at(-1));
+  const screenDialog = name => find("#" + screens[name].id + "[open]");
 
-  // Measure in viewport coordinates, including safe areas and rotated phones.
-  // On short screens, highlight as many complete rows as fit above the note.
+  function closeScreens(except = []) {
+    for (const name of Object.keys(screens).reverse()) {
+      if (!except.includes(name)) screenDialog(name)?.close();
+    }
+  }
+
+  function finish() {
+    if (!session) return;
+    const saved = session;
+    session = null;
+    observer?.disconnect();
+    window.removeEventListener("resize", schedule);
+    window.removeEventListener("scroll", schedule, true);
+    window.visualViewport?.removeEventListener("resize", schedule);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    closeScreens();
+    if (guide.open) guide.close();
+    saved.restore?.();
+    document.body.classList.remove("touring");
+    setTool(saved.tool);
+    if (saved.manual) help.focus({ preventScroll:true });
+    window.scrollTo({ top:saved.y, left:saved.x, behavior:"instant" });
+    controls = [];
+    undo = [];
+    pan = step = chapter = entry = null;
+    moving = false;
+  }
+
+  // Back uses a snapshot of just the four examples, never the original album.
+  // The picker is deliberately separate from the last applied composition.
+  function checkpoint() {
+    if (!state.practice) return { step, chapter };
+    const { cards, selected, settings } = state;
+    const editing = screenDialog("collage");
+    const draft = editing && collageEditor.snapshot();
+    return { step, chapter, data:JSON.stringify({ cards, selected, settings }),
+      draft, section:editing?.classList.contains("editing-slot") ? Number(slot()) : null,
+      picks:screenDialog("picker") && picked().map(el => el.dataset.pick) };
+  }
+
+  async function show(saved) {
+    const currentSession = session;
+    const keep = step.screen === "picker" ? ["collage","picker"] : step.screen ? [step.screen] : [];
+    closeScreens(saved ? [] : keep);
+    if (step.id === "add") {
+      session.restore?.();
+      session.restore = null;
+    } else if (!session.restore) {
+      session.restore = beginPractice();
+      refresh();
+    }
+    if (saved?.data) {
+      Object.assign(state, JSON.parse(saved.data));
+      if (saved.draft) {
+        state.settings.collage = Album.normalizeCollage(saved.draft);
+        state.settings.paper = saved.draft.paper;
+      }
+      refresh();
+    }
+    if (step.screen === "proof" || step.screen === "save") {
+      await previewReady;
+      if (session !== currentSession) return;
+    }
+    let raised = false;
+    for (const name of keep) {
+      if (screenDialog(name)) continue;
+      if (name === "collage" && saved) collageEditor.open(saved.section, { tutorial:true });
+      else screens[name].show();
+      if (!screenDialog(name)) throw new Error("Tour screen unavailable: " + name);
+      raised = true;
+    }
+    if (saved?.picks) {
+      get("picker-clear").click();
+      for (const id of saved.picks) find('#picker-photos [data-pick="' + id + '"]').click();
+    }
+    if (step.id === "exchange" && saved) get("collage-swap").click();
+    // A second native dialog must be under, not above, the coach. Reorder in
+    // the same task so the lower controls never receive an unintended click.
+    if (raised && guide.open) guide.close();
+    if (!guide.open) guide.showModal();
+    if (screenDialog("collage")) await collageEditor.ready();
+    else if (state.practice) await previewReady;
+    if (session !== currentSession) return;
+    draw();
+  }
+
+  async function transition(work) {
+    if (moving || !session) return;
+    const owner = session;
+    moving = true;
+    observer?.disconnect();
+    pan = null;
+    try {
+      await work();
+    } catch (error) {
+      if (session !== owner) return;
+      finish();
+      console.error(error);
+      notice("Не удалось показать подсказку. Попробуй ещё раз через «?».");
+    } finally {
+      if (session === owner) { moving = false; watch(); schedule(); }
+    }
+  }
+
+  function startTopic(topic) {
+    transition(() => {
+      closeScreens();
+      session.restore?.();
+      session.restore = null;
+      undo = [];
+      only = Boolean(topic);
+      chapter = topic || topicsList[0];
+      step = steps()[0];
+      return show();
+    });
+  }
+
+  function advance(el) {
+    transition(async () => {
+      if (step.id === "exchange" && el.dataset.slot === slot()) {
+        get("tour-title").textContent = "Нажми на соседнее фото";
+        return;
+      }
+      if (step.id === "template" && el.getAttribute("aria-pressed") === "true") {
+        get("tour-title").textContent = "Выбери соседнюю схему";
+        return;
+      }
+      step.action?.(el);
+      if (step.id === "third" && selection() !== 3) {
+        entry = checkpoint();
+        get("tour-title").textContent = label(step.title);
+        syncLabels();
+        return;
+      }
+      if (!hasNext()) { finish(); return; }
+      undo.push(entry);
+      const sequence = steps();
+      step = sequence[sequence.indexOf(step) + 1];
+      if (!step) {
+        chapter = topicsList[topicsList.indexOf(chapter) + 1];
+        step = steps()[0];
+      }
+      await show();
+    });
+  }
+
+  function rewind(to) {
+    transition(() => {
+      let saved;
+      do { saved = undo.pop(); }
+      while (saved && ((!compact.matches && saved.step.mobile) || (to && saved.step.id !== to)));
+      if (!saved) { menu(); return; }
+      ({ step, chapter } = saved);
+      return show(saved);
+    });
+  }
+
+  function button(text, handler) {
+    const node = textElement("button", text);
+    node.type = "button";
+    node.onclick = handler;
+    return node;
+  }
+
+  function menu() {
+    if (!session) return;
+    observer?.disconnect();
+    guide.dataset.step = "topics";
+    guide.dataset.phase = "menu";
+    spot.hidden = topics.hidden = get("tour-dots").hidden = get("tour-actions").hidden = true;
+    back.hidden = !step;
+    get("tour-count").textContent = "Обучение";
+    get("tour-skip").textContent = "Закрыть";
+    get("tour-skip").hidden = false;
+    get("tour-title").textContent = "Что показать?";
+    get("tour-copy").textContent = "Попробуй на примерах. Твои фото не изменятся.";
+    choices.hidden = false;
+    const start = button("Пройти весь тур", () => startTopic(null));
+    start.className = "button dark compact";
+    start.append(useIcon("arrow"));
+    choices.replaceChildren(...topicsList.map(topic => {
+      const option = button(topic.title, () => startTopic(topic));
+      option.dataset.topic = topic.icon;
+      option.prepend(useIcon(topic.icon));
+      option.append(useIcon("arrow"));
+      return option;
+    }), start);
+    if (!guide.open) guide.showModal();
+    choices.firstElementChild.focus({preventScroll:true});
+    note.scrollTop = 0;
+  }
+
+  function syncLabels() {
+    for (const { el, proxy } of controls) {
+      if (step.type === "range") continue;
+      const name = el.getAttribute("aria-label") || el.textContent.trim();
+      proxy.setAttribute("aria-label", name);
+      if (el.hasAttribute("aria-pressed")) proxy.setAttribute("aria-pressed", el.getAttribute("aria-pressed"));
+    }
+  }
+
+  function buildControls(el) {
+    controls = [];
+    choices.replaceChildren();
+    targets.replaceChildren();
+    choices.hidden = step.type !== "fonts";
+    targets.hidden = !step.group && step.type !== "range";
+    tap.hidden = !!step.group || !!step.type && step.type !== "drag";
+    tap.onclick = step.type === "drag" ? null : () => advance(el);
+    if (step.type === "fonts") {
+      for (const style of get("font").options) {
+        if (style.value === "ink" || style.value === "legacy") continue;
+        const option = button(style.text, () => {
+          if (moving) return;
+          input(get("font"), style.value, "change");
+          advance();
+        });
+        option.dataset.font = style.value;
+        option.setAttribute("aria-pressed", style.selected);
+        choices.append(option);
+      }
+    } else if (step.type === "range") {
+      const source = get("collage-zoom");
+      const proxy = source.cloneNode();
+      proxy.id = "tour-range";
+      proxy.value = source.value;
+      proxy.setAttribute("aria-label","Масштаб выбранного кадра");
+      proxy.oninput = () => {
+        input(source, proxy.value);
+        proxy.setAttribute("aria-valuetext", get("collage-zoom-value").value);
+      };
+      controls.push({ el:source, proxy });
+    } else if (step.group) {
+      for (const item of el.querySelectorAll(step.group)) {
+        const proxy = button("", () => advance(item));
+        controls.push({ el:item, proxy });
+      }
+      syncLabels();
+    }
+    for (const {proxy} of controls) {
+      proxy.setAttribute("aria-describedby", "tour-title tour-copy");
+      targets.append(proxy);
+    }
+  }
+
+  function updateCount(sequence) {
+    const pos = sequence.indexOf(step) + 1;
+    const count = chapter.name + " · " + pos + "/" + sequence.length;
+    if (get("tour-count").textContent === count) return;
+    get("tour-count").textContent = count;
+    topics.setAttribute("aria-label", count + ". Все темы");
+  }
+
+  function draw() {
+    // A resize can happen while choosing a topic or decoding an example.
+    // Desktop exposes the settings directly, without a mobile tab to open.
+    if (step.mobile && !compact.matches) step = steps()[0];
+    setTool(compact.matches ? step.tool : null);
+    entry = checkpoint();
+    guide.dataset.step = step.id;
+    guide.dataset.phase = step.type === "info" ? "answer" : "prompt";
+    spot.hidden = topics.hidden = get("tour-dots").hidden = false;
+    back.hidden = !undo.length && !only;
+    const sequence = steps();
+    updateCount(sequence);
+    get("tour-dots").replaceChildren(...topicsList.map((item, i) => {
+      const dot = document.createElement("i");
+      if (only ? item === chapter : i <= topicsList.indexOf(chapter)) dot.className = "filled";
+      return dot;
+    }));
+    get("tour-title").textContent = label(step.title);
+    get("tour-copy").textContent = step.id === "label" && only ? "Шрифт можно менять для каждого снимка." : label(step.copy);
+    get("tour-skip").textContent = "Пропустить";
+    const hasActions = ["info","range","drag"].includes(step.type);
+    get("tour-actions").hidden = !hasActions;
+    get("tour-again").hidden = step.id !== "label";
+    get("tour-skip").hidden = hasActions && !hasNext();
+    const upcoming = topicsList[topicsList.indexOf(chapter) + 1];
+    next.querySelector("span").textContent = !hasNext() ? "Готово" : step !== sequence.at(-1) ? "Дальше" :
+      upcoming.icon === "spark" ? upcoming.title : upcoming.name;
+    next.querySelector("use").setAttribute("href", hasNext() ? "#i-arrow" : "#i-check");
+    const el = target();
+    if (!visible(el)) throw new Error("Tour control unavailable: " + step.id);
+    buildControls(el);
+    place();
+    const first = guide.querySelector('#tour-choices [aria-pressed="false"], #tour-targets [aria-pressed="false"]') ||
+      choices.firstElementChild || targets.firstElementChild || (tap.hidden ? next : tap);
+    first.focus({preventScroll:true});
+  }
+
+  function watch() {
+    if (!session || !step || guide.dataset.phase === "menu") return;
+    observer?.observe(note);
+    observer?.observe(target());
+    observer?.observe(guide);
+  }
+
+  function schedule() {
+    if (!guide.open || frame || guide.dataset.phase === "menu") return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!session || moving || !step || guide.dataset.phase === "menu") return;
+      if (step.mobile && !compact.matches) { advance(); return; }
+      const tool = compact.matches ? step.tool : undefined;
+      if (app.dataset.tool !== tool) setTool(tool);
+      updateCount(steps());
+      if (visible(target())) place();
+    });
+  }
+
+  // Include safe areas, inner scroll panes and the actual pixels on the sheet.
+  function reveal(el) {
+    for (let parent = el.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (parent.scrollHeight <= parent.clientHeight || !/auto|scroll/.test(getComputedStyle(parent).overflowY)) continue;
+      const box = el.getBoundingClientRect(), bounds = parent.getBoundingClientRect();
+      if (box.height > bounds.height - 10) {
+        parent.scrollTop += box.top - bounds.top - 9;
+      } else if (box.top < bounds.top + 5 || box.bottom > bounds.bottom - 5) {
+        parent.scrollTop += (box.top + box.bottom - bounds.top - bounds.bottom) / 2;
+      }
+    }
+    const box = el.getBoundingClientRect();
+    if (!el.closest("dialog") && (box.top < 0 || box.bottom > guide.clientHeight)) {
+      el.scrollIntoView({ block:"center", behavior:"instant" });
+    }
+  }
+
   function place() {
-    if (!guide.open) return;
-    const step = steps[index];
-    const target = panel ? panel.querySelector(step.area) : step.target();
-    if (!visible(target)) { finish(); return; }
+    const el = target();
     const css = getComputedStyle(guide);
     const left = parseFloat(css.paddingLeft), top = parseFloat(css.paddingTop);
     const right = guide.clientWidth - parseFloat(css.paddingRight);
     const bottom = guide.clientHeight - parseFloat(css.paddingBottom);
     note.style.maxWidth = Math.max(1, right - left) + "px";
-    const w = note.offsetWidth, h = note.offsetHeight;
-    if (panel === get("large-dialog")) panel.style.setProperty("--tour-reserve", h + "px");
-    const gap = 23;
-    let box = target.getBoundingClientRect();
-    if (panel) {
-      const bounds = panel.getBoundingClientRect();
-      if (box.bottom > bounds.bottom || box.top < bounds.top) {
-        panel.scrollTop += box.top - bounds.top - 14;
-      }
-    } else if (box.top < 0 || box.bottom > guide.clientHeight) {
-      target.scrollIntoView({ block:"center", behavior:"instant" });
-    }
-    box = target.getBoundingClientRect();
+    const gap = 21;
+    let w = note.offsetWidth, h = note.offsetHeight;
+    if (step.screen === "proof") get("large-dialog").style.setProperty("--tour-reserve", h + "px");
+    reveal(el);
+    const box = el.getBoundingClientRect();
     let x = box.left, y = box.top, r = box.right, b = box.bottom;
-    if (step === studio && panel && b + h + gap + 4 > bottom) {
-      const row = target.firstElementChild.getBoundingClientRect();
+    if (el.classList.contains("album-photos") || step.id === "paper") {
+      const boxes = controls.map(item => item.el.getBoundingClientRect());
+      x = Math.min(...boxes.map(rect => rect.left));
+      y = Math.min(...boxes.map(rect => rect.top));
+      r = Math.max(...boxes.map(rect => rect.right));
+      b = Math.max(...boxes.map(rect => rect.bottom));
+    }
+    if (el === preview && previewGeometry?.primary) {
+      const area = previewGeometry.primary.frame;
+      const photoBottom = box.top + (area.y + area.height) * box.height / preview.height;
+      if (step.type === "drag") {
+        x += area.x * box.width / preview.width;
+        r = x + area.width * box.width / preview.width;
+        y += area.y * box.height / preview.height;
+        b = photoBottom;
+      } else y = photoBottom;
+    }
+    if (step.id === "formats" && b + h + gap + 4 > bottom) {
+      const row = el.firstElementChild.getBoundingClientRect();
       b = row.bottom;
-      for (const item of target.children) {
+      for (const item of el.children) {
         const edge = item.getBoundingClientRect().bottom;
         if (edge + h + gap + 4 <= bottom) b = Math.max(b, edge);
       }
       if (b + h + gap + 4 > bottom && row.right + w + gap + 4 <= right) r = row.right;
     }
-    const pad = panel ? 4 : 2;
+    const pad = step.group || step.type ? 4 : 3;
     x = Math.max(4, x - pad); y = Math.max(4, y - pad);
     r = Math.min(guide.clientWidth - 4, r + pad);
     b = Math.min(guide.clientHeight - 4, b + pad);
     const cx = (x + r) / 2, cy = (y + b) / 2;
-    const ceil = y - top, floor = bottom - b;
+    const ceil = y - top, floor = bottom - b, before = x - left, after = right - r;
+    if (Math.max(ceil, floor) < h + gap && Math.max(before, after) - gap >= 192 &&
+        Math.max(before, after) < w + gap) {
+      note.style.maxWidth = Math.floor(Math.max(before, after) - gap) + "px";
+      w = note.offsetWidth;
+      h = note.offsetHeight;
+    }
     const side = floor >= h + gap ? "below" : ceil >= h + gap ? "above" :
-      right - r >= w + gap ? "right" : x - left >= w + gap ? "left" :
-      floor >= ceil ? "below" : "above";
+      after >= w + gap ? "right" : before >= w + gap ? "left" : floor >= ceil ? "below" : "above";
     const vertical = side === "below" || side === "above";
     const nx = limit(vertical ? cx - w / 2 : side === "right" ? r + gap : x - gap - w, left, right - w);
     const ny = limit(!vertical ? cy - h / 2 : side === "below" ? b + gap : y - gap - h, top, bottom - h);
-    const tip = limit(vertical ? cx - nx : cy - ny, 23, (vertical ? w : h) - 23);
+    const tip = limit(vertical ? cx - nx : cy - ny, 21, (vertical ? w : h) - 21);
     spot.style.left = x + "px";
     spot.style.top = y + "px";
     spot.style.width = Math.max(0, r - x) + "px";
     spot.style.height = Math.max(0, b - y) + "px";
-    spot.style.setProperty("--radius", panel === get("large-dialog") ? "5px" : panel ? "16px" : "24px");
+    spot.style.setProperty("--radius", el.tagName === "CANVAS" || step.target === "#collage-hitboxes" ? "5px" :
+      step.group || box.width > 90 ? "15px" : "24px");
+    for (const { el:item, proxy } of controls) {
+      const rect = item.getBoundingClientRect();
+      const inset = step.id === "paper" ? 4 : 0;
+      proxy.style.left = (rect.left - x - inset) + "px";
+      proxy.style.top = (rect.top - y - inset) + "px";
+      proxy.style.width = (rect.width + inset * 2) + "px";
+      proxy.style.height = (rect.height + inset * 2) + "px";
+    }
     note.style.left = nx + "px";
     note.style.top = ny + "px";
     note.dataset.side = side;
     note.style.setProperty("--tip", tip + "px");
   }
 
-  function schedule() {
-    if (guide.open && !frame) frame = requestAnimationFrame(() => { frame = 0; place(); });
-  }
-  function closeView() {
-    if (guide.open) guide.close();
-    if (panel?.open) panel.close();
-    panel = null;
-    observer?.disconnect();
-  }
-  function finish() {
-    if (!previous) return;
-    closeView();
-    document.body.classList.remove("touring");
-    setTool(previous.tool);
-    if (previous.manual) help.focus({ preventScroll:true });
-    window.scrollTo({ top:previous.y, left:previous.x, behavior:"instant" });
-    previous = null;
-    steps = [];
-    window.removeEventListener("resize", schedule);
-    window.removeEventListener("scroll", schedule, true);
-    window.visualViewport?.removeEventListener("resize", schedule);
-    cancelAnimationFrame(frame);
-    frame = 0;
-  }
-
-  function draw(answer) {
-    const step = steps[index];
-    const last = index === steps.length - 1;
-    closeView();
-    if (answer) {
-      step.open();
-      panel = get(step.panel);
-      if (!panel?.open) { finish(); return; }
-      panel.scrollTop = 0;
-    }
-    guide.dataset.step = step.id;
-    guide.dataset.phase = answer ? "answer" : "prompt";
-    tap.hidden = answer;
-    get("tour-actions").hidden = !answer;
-    get("tour-skip").hidden = answer && last;
-    get("tour-count").textContent = (index + 1) + " из " + steps.length;
-    get("tour-dots").replaceChildren(...steps.map((_, i) => {
-      const dot = document.createElement("i");
-      if (i <= index) dot.className = "filled";
-      return dot;
-    }));
-    get("tour-title").textContent = answer ? step.title : step.prompt;
-    get("tour-copy").textContent = answer ? step.copy : index === 0 ? "Короткий тур. Твои фото не изменятся." : "";
-    next.querySelector("span").textContent = last ? "Готово" : "Дальше";
-    next.querySelector("use").setAttribute("href", last ? "#i-check" : "#i-arrow");
-    guide.showModal();
-    (answer ? next : tap).focus({preventScroll:true});
-    place();
-    if (!guide.open) return;
-    observer?.observe(note);
-    observer?.observe(panel || document.querySelector(".top-inner"));
-    observer?.observe(panel ? panel.querySelector(step.area) : step.target());
-    schedule();
-  }
-
   function begin(manual) {
-    if (previous || document.hidden || state.busy || drag || document.querySelector("dialog[open]")) return false;
+    if (session || document.hidden || state.busy || state.recording || state.recordingPending || drag ||
+        document.querySelector("dialog[open]")) return;
     started = true;
-    previous = {manual, x:window.scrollX, y:window.scrollY, tool:app.dataset.tool};
+    session = { manual, x:window.scrollX, y:window.scrollY, tool:app.dataset.tool };
     setTool(null);
-    const third = visible(collage.target()) ? collage : visible(message.target()) ? message : settings;
-    steps = [studio, album, third];
-    if (visible(proof.target())) steps.push(proof);
-    index = 0;
     document.body.classList.add("touring");
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
     window.visualViewport?.addEventListener("resize", schedule);
-    draw(false);
+    if (manual) menu();
+    else startTopic(null);
     for (const name of ["localStorage","sessionStorage"]) {
       try { window[name].setItem(key, "1"); break; } catch { /* Storage may be restricted. */ }
     }
-    return true;
   }
 
-  // Record on first display, including a skip or reload mid-tour. Serialize
-  // competing tabs and keep the flag separate from backups and cloud sync.
   function firstVisit() {
     if (started || document.hidden) return;
     for (const name of ["localStorage","sessionStorage"]) {
@@ -198,22 +544,51 @@ const QuickTour = (() => {
 
   function mount() {
     if ("ResizeObserver" in window) observer = new ResizeObserver(schedule);
-    tap.onclick = () => draw(true);
-    next.onclick = () => {
-      if (index === steps.length - 1) finish();
-      else { index++; draw(false); }
+    next.onclick = () => advance();
+    back.onclick = () => {
+      if (guide.dataset.phase === "menu") transition(() => show());
+      else rewind();
     };
-    get("tour-back").onclick = () => draw(false);
+    get("tour-again").onclick = () => rewind("styles");
     get("tour-skip").onclick = finish;
+    topics.onclick = () => { if (!moving) menu(); };
     guide.addEventListener("cancel", event => { event.preventDefault(); finish(); });
+    // Native closures (for example platform Back) must also restore the album.
+    // Reordering two open dialogs above finishes in the same event turn.
+    guide.addEventListener("close", () => { if (!guide.open) finish(); });
     guide.addEventListener("keydown", event => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "ArrowLeft" && (panel || index > 0)) {
+      if (["Enter"," "].includes(event.key) && (event.target.id === "tour-range" ||
+          (step?.type === "drag" && event.target === tap))) {
         event.preventDefault();
-        if (!panel) index--;
-        draw(false);
+        next.click();
+        return;
+      }
+      if (event.target.matches("input")) return;
+      if (step?.type === "drag" && event.target === tap && event.key.startsWith("Arrow")) {
+        event.preventDefault();
+        const [dx,dy] = {ArrowLeft:[1,0], ArrowRight:[-1,0], ArrowUp:[0,1], ArrowDown:[0,-1]}[event.key];
+        const card = current();
+        changeCard({cropX:limit(card.cropX + dx*.2,-1,1), cropY:limit(card.cropY + dy*.2,-1,1)},true);
+      } else if (event.key === "ArrowLeft" && !back.hidden) {
+        event.preventDefault();
+        back.click();
       }
     });
+    tap.addEventListener("pointerdown", event => {
+      if (step?.type !== "drag" || !previewGeometry?.primary || moving || event.button !== 0 || pan) return;
+      const box = preview.getBoundingClientRect(), { cropX, cropY } = current();
+      const { overflowX, overflowY } = previewGeometry.primary;
+      tap.setPointerCapture(event.pointerId);
+      pan = { id:event.pointerId, x:event.clientX, y:event.clientY, cropX, cropY, overflowX, overflowY,
+        scaleX:preview.width/box.width, scaleY:preview.height/box.height };
+    });
+    tap.addEventListener("pointermove", event => {
+      if (pan?.id === event.pointerId) changeCard(Album.cropAfterDrag(pan,event.clientX,event.clientY),true);
+    });
+    for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
+      tap.addEventListener(type, event => { if (event.pointerId === pan?.id) pan = null; });
+    }
     help.disabled = false;
     help.onclick = () => begin(true);
     const auto = () => {

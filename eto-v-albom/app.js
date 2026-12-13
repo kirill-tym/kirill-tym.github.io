@@ -12,11 +12,14 @@ const useIcon = name => {
 
 const DEFAULT_COLLAGE_DRAG_ANY = true;
 const publicEdition = document.documentElement.dataset.edition === "public";
-const state = {
-  db: null, cards: [], trash: [], selected: null, filter: "pending", partner: null,
+const emptyEditor = () => ({
+  db: null, cards: [], selected: null, filter: "pending", partner: null,
   settings: { layout: "caption", paper: "white", orientation: "auto", collage: null, collageDragAny: DEFAULT_COLLAGE_DRAG_ANY }, busy: false,
-  examples: false, surprise: false, drafts: {},
-  batchIds: new Set(), memory: null, liveAudio: null, recording: null, recordingPending: false,
+  examples: false, surprise: false, drafts: {}, memory: null
+});
+const state = {
+  ...emptyEditor(), trash: [],
+  batchIds: new Set(), liveAudio: null, recording: null, recordingPending: false,
   saving: 0, storageFailed: false
 };
 const imageCache = new Map();
@@ -108,13 +111,16 @@ function flushEdits() {
 }
 
 function writeCards(cards, method = "put") {
-  if (!state.db) return Promise.resolve();
+  // A queued WebKit media write must finish on its original connection,
+  // even if the user starts practising before the encoding completes.
+  const db = state.db;
+  if (!db) return Promise.resolve();
   flushEdits();
   const snapshots = cards.map(card => ({ ...card }));
   state.saving++;
   // Queue ordinary writes in the current event so the database can finish
   // committing even if the tab is reloaded immediately after a keystroke.
-  const commit = records => Album.writeStores(state.db, ["cards"], tx => {
+  const commit = records => Album.writeStores(db, ["cards"], tx => {
     const store = tx.objectStore("cards");
     for (const record of records) store[method](method === "delete" ? record.id : record);
   });
@@ -137,6 +143,7 @@ function writeCards(cards, method = "put") {
 }
 
 function saveCard(card) {
+  if (!state.db) return;
   // A single input event or composition can produce several versions. Persist
   // the final snapshot before the next event, without cloning its media N times.
   if (!pendingEdits.size) queueMicrotask(flushEdits);
@@ -648,7 +655,7 @@ function changeFilter(filter) {
 
 // Store only the fields edited in the studio. Undo must never restore a
 // revoked URL, a voice recording, or another photo's settings.
-const edits = (() => {
+function editHistory() {
   const past = [];
   const future = [];
   let target;
@@ -698,10 +705,11 @@ const edits = (() => {
     changeCard(photo, false, true);
     update();
   }
-  byId("photo-undo").onclick = () => restore(false);
-  byId("photo-redo").onclick = () => restore(true);
-  return { setTarget, before, restore };
-})();
+  return { setTarget, before, restore, update };
+}
+let edits = editHistory();
+byId("photo-undo").onclick = () => edits.restore(false);
+byId("photo-redo").onclick = () => edits.restore(true);
 
 function changeCard(values, previewOnly = false, restoring = false) {
   const card = current();
@@ -1094,7 +1102,7 @@ function renderGiftShare(card) {
 
 function openMemory({ tutorial = false } = {}) {
   // The tour uses a disposable example. No personal text, Drive login or audio.
-  const card = tutorial ? seed()[0] : current();
+  const card = tutorial && !state.practice ? seed()[0] : current();
   if (!card) return;
   state.memory = tutorial ? null : card.id;
   state.surprise = !!card.surprise;
@@ -1342,10 +1350,12 @@ byId("open-album").onclick = () => {
   byId("album-dialog").showModal();
   renderGallery();
 };
-byId("save-as").onclick = async () => {
-  if (!await sheetReady()) return;
+function showSaveOptions() {
   PrintReview.notes(byId("save-warnings"), PrintReview.warnings(previewGeometry, activePage()));
   byId("save-dialog").showModal();
+}
+byId("save-as").onclick = async () => {
+  if (await sheetReady()) showSaveOptions();
 };
 byId("expand").onclick = async () => { if (await sheetReady()) SheetDetail.open(preview); };
 byId("proof-zoom").onclick = () => {
@@ -1434,7 +1444,7 @@ byId("remove-examples").onclick = event => withBusy(event.currentTarget, async (
 byId("layout-options").onclick = event => {
   const option = event.target.closest("[data-layout]");
   if (!option || option.disabled) return;
-  if (option.dataset.layout === "custom") collageEditor.open();
+  if (option.dataset.layout === "custom") collageEditor.open(null, { tutorial: state.practice });
   else changeSettings({ layout: option.dataset.layout });
 };
 byId("edit-collage").onclick = () => collageEditor.open();
@@ -1825,6 +1835,34 @@ function seed() {
   }));
 }
 
+// Only the editor switches to examples. Retain the actual objects (including
+// Blobs and undo history) and never give the practice editor a DB connection.
+function beginPractice() {
+  flushEdits();
+  const blank = emptyEditor();
+  const saved = Object.fromEntries(Object.keys(blank).map(name => [name, state[name]]));
+  const history = edits, film = byId("film"), offset = film.scrollLeft;
+  const cards = seed().map(card => ({ ...card, id:"practice-" + card.id }));
+  function reset() {
+    sheetAnimation?.cancel();
+    displayedPhoto = newlyAdded = null;
+    setTool(null);
+  }
+  reset();
+  Object.assign(state, blank, { cards, selected:cards[0].id, practice:true });
+  edits = editHistory();
+  return () => {
+    reset();
+    for (const card of cards) imageCache.delete(card.id);
+    Object.assign(state, saved);
+    delete state.practice;
+    edits = history;
+    refresh();
+    edits.update();
+    film.scrollLeft = offset;
+  };
+}
+
 // Keep the exact source for edited samples and for every saved composition.
 function refreshSamples(last) {
   const used = new Set([last?.partner, ...(last?.layout === "pair" ? [last.selected] : []),
@@ -1899,7 +1937,8 @@ const collageEditor = CollageEditor.mount({
   getDraft: () => state.drafts[draftKey()],
   saveDraft,
   loadImage: sourceImage,
-  onApply: (collage, paper) => {
+  onApply: (collage, paper, tutorial) => {
+    if (tutorial && !state.practice) return;
     setTool(null);
     changeSettings({ layout: "custom", collage, paper });
   },

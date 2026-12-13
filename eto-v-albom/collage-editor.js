@@ -97,6 +97,7 @@ const CollageEditor = (() => {
     let activeSlot = 0;
     let revision = 0;
     let previewPending = false;
+    let previewReady = Promise.resolve();
     let renderedPage = null;
     let previewImages = new Map();
     let renderedImages = [];
@@ -400,10 +401,10 @@ const CollageEditor = (() => {
       if (previewPending) return;
       previewPending = true;
       const schedule = document.hidden ? queueMicrotask : requestAnimationFrame;
-      schedule(() => {
+      previewReady = new Promise(resolve => schedule(() => {
         previewPending = false;
-        paintPreview();
-      });
+        resolve(paintPreview());
+      }));
     }
 
     async function paintPreview() {
@@ -906,10 +907,10 @@ const CollageEditor = (() => {
       if (draft && !expand.disabled && !importing) SheetDetail.open(canvas);
     };
     apply.addEventListener("click", () => {
-      if (!draft || apply.disabled || importing || tutorial) return;
-      onApply(Album.normalizeCollage(draft), draft.paper);
+      if (!draft || apply.disabled || importing) return;
+      onApply(Album.normalizeCollage(draft), draft.paper, tutorial);
       applied = true;
-      saveDraft(null);
+      if (!tutorial) saveDraft(null);
       dialog.close();
     });
     window.addEventListener("pagehide", () => { if (draft && drag) stopDrag(); });
@@ -973,7 +974,10 @@ const CollageEditor = (() => {
       if (saved) notice("Открыт черновик. Стрелка «Отменить» вернёт исходный макет.");
     }
 
-    return { open, snapshot: () => draft && { ...Album.normalizeCollage(draft), paper: draft.paper } };
+    return {
+      open, ready: () => previewReady,
+      snapshot: () => draft && { ...Album.normalizeCollage(draft), paper: draft.paper }
+    };
   }
 
   return { cardsFor, bindPalette, sectionLabel, mount };

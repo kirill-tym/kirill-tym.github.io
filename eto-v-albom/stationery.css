@@ -57,20 +57,20 @@ body.editor-page {
 }
 .mat:has(.paper.landscape) { --ratio: 1.48; }
 /* Follow the selected stock. The white and custom options use the alpine scene. */
-.workspace[data-stock="cream"], .collage-dialog[data-stock="cream"] {
+.workspace[data-stock="cream"], :is(.collage-dialog,.text-dialog)[data-stock="cream"] {
   --paper-blue: #e1ead8; --postage-art: url("keepsakes/coast.webp"); --pressed-flower: url("keepsakes/poppies.webp");
   --squares: linear-gradient(90deg,#4464501f 1px,transparent 1px),linear-gradient(#4464501f 1px,transparent 1px);
 }
-.workspace[data-stock="rose"], .collage-dialog[data-stock="rose"] {
+.workspace[data-stock="rose"], :is(.collage-dialog,.text-dialog)[data-stock="rose"] {
   --paper-blue: #e8e1f1; --postage-art: url("keepsakes/balloon.webp"); --pressed-flower: url("keepsakes/lavender.webp");
   --squares: linear-gradient(90deg,#6d508717 1px,transparent 1px),linear-gradient(#6d508717 1px,transparent 1px);
 }
 .workspace[data-stock="cream"] .tape,
-.collage-dialog[data-stock="cream"] .tape {
+:is(.collage-dialog,.text-dialog)[data-stock="cream"] .tape {
   background: repeating-linear-gradient(-50deg,#39776291 0 4px,transparent 4px 11px),#fdf2d6cf;
 }
 .workspace[data-stock="rose"] .tape,
-.collage-dialog[data-stock="rose"] .tape {
+:is(.collage-dialog,.text-dialog)[data-stock="rose"] .tape {
   background: radial-gradient(ellipse,#fffbea 21%,transparent 24%) 0 0/13px 13px,
               radial-gradient(ellipse,#fffbea 21%,transparent 24%) 6.5px 6.5px/13px 13px,#bb7fa3cd;
 }
@@ -482,9 +482,9 @@ body.editor-page {
 @media (prefers-reduced-motion: no-preference) {
   /* Set down the stamp, then press the mark. No looping motion. */
   .workspace[data-stock="cream"],
-  .collage-dialog[data-stock="cream"] { --press: mark-coast; }
+  :is(.collage-dialog,.text-dialog)[data-stock="cream"] { --press: mark-coast; }
   .workspace[data-stock="rose"],
-  .collage-dialog[data-stock="rose"] { --press: mark-balloon; }
+  :is(.collage-dialog,.text-dialog)[data-stock="rose"] { --press: mark-balloon; }
   .postage::after { animation: var(--press,mark-lake) .25s .11s ease-out backwards; }
   @keyframes mark-coast { from { opacity: 0; scale: 1.14; } 55% { opacity: .84; scale: .97; } }
   @keyframes mark-balloon { from { opacity: 0; scale: 1.14; } 55% { opacity: .84; scale: .97; } }

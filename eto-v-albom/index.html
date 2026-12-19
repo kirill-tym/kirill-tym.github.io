@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="3.0.2">
+  <meta name="album-version" content="3.1.0">
   <meta name="theme-color" content="#fcf9f1">
   <meta name="robots" content="noindex">
   <meta name="description" content="Фотодневник и печать снимков для бумажного альбома.">
@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="themes.css" media="screen">
   <link rel="stylesheet" href="stories.css" media="screen">
   <link rel="stylesheet" href="quick-tour.css" media="screen">
+  <link rel="stylesheet" href="text-sheet.css" media="screen">
   <script src="themes.js"></script>
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
@@ -39,6 +40,7 @@
   <script defer src="stories.js"></script>
   <script defer src="drive-vault.js"></script>
   <script defer src="quick-tour.js"></script>
+  <script defer src="text-sheet.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body class="editor-page">
@@ -50,6 +52,15 @@
       <path d="m5 18 5-5 5.8 6.3-4.1-1.9-2 2.3-1.3-2.5Z" fill="#fff9e9"/>
       <path d="M0 31c10 0 19-12 36-12v21H0Z" fill="#387F79"/>
       <path d="M0 25c15 1 19 10 36 10v5H0Z" fill="#264c66"/>
+    </symbol>
+    <symbol id="a-text" viewBox="0 0 54 54">
+      <g transform="rotate(5 27 27)" stroke="#213f51" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M11 5h24l9 9v33a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="#fffdf3"/>
+        <path d="M35 5v9h9" fill="#a9d8e6"/>
+        <path d="M15 35h23m-23 6h15" stroke="#7199aa"/>
+        <path d="M17 28l5.5-14L28 28m-9.3-4h7.5" stroke="#d44f31" stroke-width="2.8"/>
+        <path d="M38 28v-8m0 4c0-6-7-5-7 0s7 5 7 0Z" stroke-width="2.6"/>
+      </g>
     </symbol>
     <symbol id="a-full" viewBox="0 0 54 54">
       <g transform="rotate(-5 27 27)">
@@ -202,8 +213,9 @@
             <button type="button" class="step next" id="next" aria-label="Следующее фото" hidden><svg><use href="#i-arrow"/></svg></button>
             <div class="empty-preview" id="preview-empty" hidden>
               <img src="brand.svg" alt="" width="84" height="84">
-              <h2 id="empty-title">Добавь первое фото</h2>
+              <h2 id="empty-title">Что напечатаем?</h2>
               <button class="button dark" id="empty-add" type="button"><svg><use href="#i-plus"/></svg>Выбрать фото</button>
+              <button class="button secondary" id="empty-text" type="button" aria-haspopup="dialog"><svg><use href="#i-type"/></svg>Напечатать текст</button>
               <button type="button" class="text-button" id="empty-switch" hidden></button>
             </div>
           </div>
@@ -220,6 +232,7 @@
               <button class="icon-button" id="reset-crop" type="button" aria-label="Сбросить кадрирование" title="Сбросить кадрирование" hidden><svg><use href="#i-reset"/></svg></button>
             </div>
             <button class="button secondary edit-collage" type="button" id="edit-collage" hidden><svg><use href="#i-layout"/></svg>Изменить коллаж</button>
+            <button type="button" class="button secondary edit-collage" id="edit-text" aria-haspopup="dialog" hidden><svg><use href="#i-pen"/></svg>Изменить текст</button>
           </div>
         </div>
         <div class="gallery" id="gallery" role="group" aria-label="Лента фотографий">
@@ -240,6 +253,7 @@
             <button type="button" data-tool="layout" aria-controls="layout-control" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-layout"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-layout"/></svg>Макет</button>
             <button type="button" data-tool="caption" aria-controls="caption-block" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-pencil"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-type"/></svg>Подпись</button>
             <button type="button" data-tool="color" aria-controls="palette" aria-expanded="false"><svg aria-hidden="true" class="miniature"><use href="#a-swatches"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-palette"/></svg>Бумага</button>
+            <button type="button" id="mobile-text" aria-haspopup="dialog" title="Текст на пустом листе"><svg aria-hidden="true" class="miniature"><use href="#a-text"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-type"/></svg>Текст</button>
             <button type="button" id="mobile-memory"><svg aria-hidden="true" class="miniature"><use href="#a-mail"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-qr"/></svg>QR-код</button>
           </div>
           <div class="tool-panels">
@@ -258,6 +272,10 @@
                 <button class="layout-option" type="button" data-layout="custom" aria-pressed="false" aria-haspopup="dialog">
                   <svg aria-hidden="true" class="miniature"><use href="#a-collage"/></svg><svg aria-hidden="true" class="plain-icon" viewBox="0 0 40 40"><rect x="7" y="3" width="26" height="34" rx="3"/><path d="M7 23h26M20 23v14M7 19l7.5-8 6.5 7 5-5 7 7"/><circle cx="22.5" cy="9.5" r="1.3" fill="currentColor" stroke="none"/></svg>
                   Коллаж
+                </button>
+                <button class="layout-option" type="button" id="text-open" aria-haspopup="dialog" title="Текст на пустом листе">
+                  <svg aria-hidden="true" class="miniature"><use href="#a-text"/></svg><svg aria-hidden="true" class="plain-icon"><use href="#i-type"/></svg>
+                  Текст
                 </button>
               </div>
               <div id="pair-options" hidden><label class="field-label" for="partner">Второй кадр</label><select id="partner"></select></div>
@@ -349,6 +367,97 @@
       <button type="button" class="menu-item" id="export-pdf"><svg><use href="#i-paper"/></svg><span>Сохранить PDF<small id="pdf-size">Лист для печати</small></span><svg><use href="#i-download"/></svg></button>
     </div>
   </dialog>
+  <dialog id="text-dialog" class="dialog text-dialog" aria-labelledby="text-title">
+    <div class="dialog-head">
+      <h2 id="text-title"><svg class="miniature" aria-hidden="true"><use href="#a-text"/></svg><span>Пустой лист</span></h2>
+      <div class="text-exports">
+        <button class="text-button" type="button" id="text-jpg" aria-label="Скачать JPG" disabled><svg aria-hidden="true"><use href="#i-download"/></svg>JPG</button>
+        <button class="text-button" type="button" id="text-pdf" aria-label="Скачать PDF" disabled><svg aria-hidden="true"><use href="#i-download"/></svg>PDF</button>
+      </div>
+      <button type="button" class="icon-button" id="text-close" aria-label="Закрыть редактор текста"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="text-workbench">
+      <div class="mat text-desk">
+        <div class="keepsakes" aria-hidden="true"><span class="flight"></span><span class="herbarium"></span><span class="postage"></span></div>
+        <div class="text-desk-bar">
+          <button type="button" id="text-rotate" aria-label="Повернуть лист" title="Повернуть лист"><svg><use href="#i-rotate"/></svg><span>100 × 148 мм</span></button>
+          <button type="button" id="text-expand" class="icon-button" aria-label="Посмотреть лист крупнее" title="Посмотреть лист крупнее" aria-haspopup="dialog" disabled><svg><use href="#i-full"/></svg></button>
+        </div>
+        <div class="text-paper-area">
+          <div class="text-paper">
+            <canvas id="text-preview" hidden></canvas>
+            <canvas id="text-display" role="img" aria-label="Предпросмотр текста на бумаге"></canvas>
+            <span class="tape" aria-hidden="true"></span>
+            <span id="text-hint" aria-hidden="true">Твой текст</span>
+          </div>
+        </div>
+      </div>
+      <div class="text-controls">
+        <div class="text-fields">
+          <div class="text-entry">
+            <div class="field-header">
+              <label for="text-body" class="field-label">Текст</label>
+              <div class="text-entry-tools">
+                <button type="button" class="text-button" id="text-clear" hidden>Очистить</button>
+                <button type="button" class="text-button" id="text-done">Готово</button>
+              </div>
+            </div>
+            <textarea id="text-body" rows="4" placeholder="Напиши или вставь текст…" aria-describedby="text-status" autofocus></textarea>
+            <div id="text-status" role="status" hidden>
+              <span></span>
+              <button type="button" class="text-button" id="text-fit" hidden>Подогнать размер</button>
+            </div>
+          </div>
+          <div class="text-pair">
+            <div>
+              <label for="text-font" class="field-label">Шрифт</label>
+              <select id="text-font">
+                <option value="sans">Печатный</option>
+                <option value="classic">Классический</option>
+                <option value="hand">Рукописный</option>
+                <option value="marck">Перо</option>
+                <option value="bad">Дневник</option>
+              </select>
+            </div>
+            <div>
+              <label for="text-size" class="field-label">Размер</label>
+              <select id="text-size"><option value="0">Авто</option></select>
+            </div>
+          </div>
+          <div class="text-pair text-position">
+            <div>
+              <span class="field-label" id="text-align-label">По ширине</span>
+              <div class="text-segments" role="group" aria-labelledby="text-align-label">
+                <button type="button" data-align="left" aria-pressed="false" aria-label="По левому краю" title="По левому краю"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h10M4 15h16M4 20h8"/></svg></button>
+                <button type="button" data-align="center" aria-pressed="true" aria-label="По центру" title="По центру"><svg viewBox="0 0 24 24"><path d="M4 5h16M7 10h10M4 15h16M8 20h8"/></svg></button>
+                <button type="button" data-align="right" aria-pressed="false" aria-label="По правому краю" title="По правому краю"><svg viewBox="0 0 24 24"><path d="M4 5h16M10 10h10M4 15h16M12 20h8"/></svg></button>
+              </div>
+            </div>
+            <div>
+              <span class="field-label" id="text-valign-label">По высоте</span>
+              <div class="text-segments" role="group" aria-labelledby="text-valign-label">
+                <button type="button" data-valign="top" aria-pressed="false" aria-label="Сверху" title="Сверху"><svg viewBox="0 0 24 24"><path d="M3 4h18M12 8v12m-5-7 5-5 5 5"/></svg></button>
+                <button type="button" data-valign="middle" aria-pressed="true" aria-label="Посередине" title="Посередине"><svg viewBox="0 0 24 24"><path d="M3 12h18M12 2v7M8 5l4 4 4-4M12 22v-7m-4 4 4-4 4 4"/></svg></button>
+                <button type="button" data-valign="bottom" aria-pressed="false" aria-label="Снизу" title="Снизу"><svg viewBox="0 0 24 24"><path d="M3 20h18M12 4v12m-5-5 5 5 5-5"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div class="palette" id="text-palette" role="group" aria-label="Цвет бумаги">
+            <span class="field-label">Цвет бумаги</span>
+            <button class="swatch white" type="button" data-paper="white" aria-pressed="true" title="Белый" aria-label="Белый фон"></button>
+            <button class="swatch cream" type="button" data-paper="cream" aria-pressed="false" title="Кремовый" aria-label="Кремовый фон"></button>
+            <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
+            <label class="custom-color" title="Свой цвет бумаги"><input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет бумаги"><svg><use href="#i-plus"/></svg></label>
+          </div>
+        </div>
+        <div class="text-actions">
+          <button type="button" class="button primary" id="text-print" aria-haspopup="dialog" disabled><svg><use href="#i-print"/></svg>Печатать</button>
+          <button type="button" class="button secondary" id="text-save" disabled><svg><use href="#i-album"/></svg><span>В альбом</span></button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="collage-dialog" class="dialog collage-dialog" aria-labelledby="collage-title">
     <div class="dialog-head collage-head">
       <h2 id="collage-title"><svg class="miniature" aria-hidden="true"><use href="#a-collage"/></svg>Коллаж</h2>
@@ -432,6 +541,7 @@
         <p class="form-note" role="status" id="collage-swap-hint"></p>
         <div class="collage-photo-row">
           <button class="icon-button" id="collage-load-photo" type="button" aria-label="Добавить одно или несколько фото" title="Добавить фото"><svg><use href="#i-plus"/></svg></button>
+          <button class="icon-button" id="collage-load-text" type="button" aria-label="Добавить текст на пустом листе" title="Добавить текст на пустом листе" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-type"/></svg><span>Текст</span></button>
           <div class="collage-photos" id="collage-photo" role="group" aria-labelledby="collage-photo-label"></div>
           <input type="file" id="collage-photo-file" accept="image/*,.heic,.heif" multiple hidden>
         </div>
@@ -443,6 +553,7 @@
         </div>
         <select id="collage-fit"><option value="cover">Заполнить секцию</option><option value="contain">Вписать фото целиком</option></select>
         <button id="collage-smart" type="button" class="text-button"><svg><use href="#i-spark"/></svg>Сохранить лица в кадре</button>
+        <button id="collage-edit-text" type="button" class="text-button" aria-haspopup="dialog" hidden><svg><use href="#i-pen"/></svg>Изменить текст</button>
         <div class="collage-zoom" id="collage-zoom-control" hidden>
           <label class="zoom-label" for="collage-zoom"><span>Масштаб</span><output id="collage-zoom-value" for="collage-zoom">100%</output></label>
           <input id="collage-zoom" type="range" min="1" max="2.5" step=".01" value="1">
@@ -673,6 +784,7 @@
     <ol class="help-list">
       <li>Подключи телефон или Mac к той же сети Wi-Fi, что и принтер.</li>
       <li>Выбери фото и макет. Кадр можно сдвинуть пальцем и увеличить. Для нескольких листов открой «Мой альбом» → «Печать нескольких».</li>
+      <li>Для печати без фото нажми «Текст» и набери фразу. «Авто» подберёт размер. Чтобы вернуться к тексту позже, нажми «В альбом».</li>
       <li>Для коллажа нажми «Выбрать фото» и отметь до девяти снимков. Кнопка с четырьмя уголками покажет лист без номеров секций и декора.</li>
       <li>Нажми «Печатать». На iPhone выбери «Поделиться для печати» → «Печать». На Mac открой системное меню печати.</li>
       <li>Выбери Xiaomi, проверь размер бумаги 4 × 6″ и границы фото в предпросмотре. Экранные украшения в печать не попадут.</li>

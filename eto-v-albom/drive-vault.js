@@ -48,7 +48,8 @@ const DriveVault=(()=>{
       c.caption||"",Album.captionStyle(c.captionStyle),c.rotate||0,c.fit||"cover",c.cropX||0,c.cropY||0,c.zoom||1,
       c.showDate!==false,!!c.favorite,!!c.printed,!!c.surprise,!!c.revealed,!!c.giftChanged,
       c.giftLink||"",c.myMemory||"",c.otherMemory||"",c.audioName||"",c.audioLink||"",c.song||"",c.openAt||0,
-      Album.cleanAdjust(c.adjust),Album.cleanSignature(c.signature)]);
+      Album.cleanAdjust(c.adjust),Album.cleanSignature(c.signature),
+      ...(c.textSheet ? [Album.cleanTextSheet(c.textSheet)] : [])]);
   }
   async function describe(cards,editor){
     const lib=Studio.normalize(editor?.library,cards);

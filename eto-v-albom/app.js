@@ -490,9 +490,16 @@ function imagesForPage(cards) {
   }));
 }
 
+// A sheet already has its own format. Selecting it must not change the
+// framing or orientation of the photos before and after it in the album.
+function pageSettings(card, settings) {
+  if (!card?.textSheet || ["custom", "pair"].includes(settings.layout)) return settings;
+  return { ...settings, layout: card.textSheet.framed ? "caption" : "full", orientation: "auto" };
+}
+
 function renderEditor() {
   const card = current();
-  const { layout, orientation, paper, collage } = state.settings;
+  const { layout, orientation, paper, collage } = pageSettings(card, state.settings);
   const custom = layout === "custom";
   const pair = layout === "pair";
   edits.setTarget(custom ? null : card);
@@ -506,10 +513,11 @@ function renderEditor() {
   byId("paper").hidden = isEmpty;
   byId("preview-empty").hidden = hasPage;
   byId("empty-title").textContent = state.filter === "printed" ? "Здесь будут отпечатки" :
-    catalog().length ? "Всё напечатано" : "Добавь первое фото";
+    catalog().length ? "Всё напечатано" : "Что напечатаем?";
   byId("empty-switch").hidden = !catalog().length;
   byId("empty-switch").textContent = state.filter === "printed" ? "К печати" : "Открыть напечатанные";
-  byId("crop-tools").hidden = custom || !card;
+  byId("crop-tools").hidden = custom || !card || !!card.textSheet;
+  byId("edit-text").hidden = custom || !card?.textSheet;
   byId("edit-collage").hidden = !custom;
   byId("export-backup").disabled = !hasPhotos();
   byId("remove-photo").hidden = !card || custom;
@@ -525,12 +533,12 @@ function renderEditor() {
     const template = Album.collageTemplate(collage?.template);
     byId("applied-collage").textContent = template.title + " · " + CollageEditor.sectionLabel(template.cells.length);
   }
-  byId("orientation").disabled = pair || custom;
+  byId("orientation").disabled = pair || custom || !!card?.textSheet;
   byId("orientation").value = custom ? collage.orientation : orientation;
   byId("palette").hidden = layout === "full" || !hasPage;
   mainPaper(paper);
   byId("open-memory").hidden = custom || !card;
-  byId("photo-lab").hidden = custom || !card;
+  byId("photo-lab").hidden = custom || !card || !!card.textSheet;
   byId("mobile-memory").hidden = byId("action-qr").hidden = custom || !card;
   document.querySelector('button[data-tool="caption"]').hidden = custom;
   document.querySelector('button[data-tool="color"]').hidden = layout === "full";
@@ -572,7 +580,7 @@ async function paintPreview() {
     displayedPhoto = null;
     return;
   }
-  const settings = { ...state.settings };
+  const settings = { ...pageSettings(cards[0], state.settings) };
   try {
     const [images] = await Promise.all([imagesForPage(cards), printFonts]);
     if (revision !== previewTick) return;
@@ -663,7 +671,8 @@ function editHistory() {
   let lastEdit = 0;
   const fields = ["rotate", "zoom", "fit", "cropX", "cropY", "caption", "captionStyle", "date", "showDate", "adjust", "signature"];
   const capture = () => ({
-    photo: Object.fromEntries(fields.map(key => [key, target[key]])),
+    photo: { ...Object.fromEntries(fields.map(key => [key, target[key]])),
+      ...(target.textSheet ? { textSheet: target.textSheet } : {}) },
     paper: state.settings.paper, orientation: state.settings.orientation, layout: state.settings.layout,
     partner: state.partner
   });
@@ -730,6 +739,15 @@ function changeCard(values, previewOnly = false, restoring = false) {
 }
 
 function changeSettings(values) {
+  const card = current();
+  if (card?.textSheet && ["caption", "full"].includes(values.layout)) {
+    if (["pair", "custom"].includes(state.settings.layout)) {
+      state.settings.layout = "caption";
+      saveSettings();
+    }
+    changeCard({ textSheet: { ...card.textSheet, framed: values.layout === "caption" } });
+    return;
+  }
   if (Object.keys(values).some(key => values[key] !== state.settings[key])) {
     edits.before(values.paper?.startsWith("#") ? "color" : null);
   }
@@ -804,13 +822,24 @@ async function prepareBatch(items, title, prepare) {
   }
 }
 
-async function renderSheets(pages, settings) {
+async function renderSheets(pages, settings, batch = false) {
   await printFonts;
   const canvas = document.createElement("canvas");
   const results = [];
   await prepareBatch(pages, pages.length === 1 ? "Готовим лист" : "Готовим листы", async cards => {
+    const options = pageSettings(cards[0], settings);
+    if (batch && settings.layout === "full" && cards[0]?.textSheet) options.layout = "full";
+    const card = cards[0];
+    if (card?.textSheet && options.layout === "full" && card.fit === "contain" &&
+        !card.rotate && !card.adjust && !linked(card)) {
+      const size = Album.getPageSize(cards, options);
+      if (card.width === size.width && card.height === size.height) {
+        results.push({ ...size, blob: card.image, warnings: [] });
+        return;
+      }
+    }
     const images = await imagesForPage(cards);
-    const page = Album.drawPage(canvas, cards, images, settings);
+    const page = Album.drawPage(canvas, cards, images, options);
     const blob = await Album.withPrintDensity(await Album.encodeJPEG(canvas));
     results.push({ ...page, blob, warnings: PrintReview.warnings(page, cards) });
   });
@@ -975,7 +1004,7 @@ function runBatch(kind, button) {
     }
     const settings = { ...state.settings, layout: byId("batch-layout").value, cutLines: byId("pair-guides").checked };
     const pages = Album.makePages(cards.map(card => ({ ...card })), settings.layout);
-    const sheets = await renderSheets(pages, settings);
+    const sheets = await renderSheets(pages, settings, true);
     if (kind === "print") await preparePrint(sheets, "Podborka-" + Album.localDate());
     else {
       download(await Album.pdfFromPages(sheets), "Podborka-" + Album.localDate() + ".pdf");
@@ -1378,7 +1407,7 @@ document.addEventListener("keydown", event => {
 for (const button of document.querySelectorAll(".mobile-tools [data-tool]")) {
   button.addEventListener("click", () => {
     const name = button.dataset.tool;
-    if (name === "caption" && state.settings.layout === "full") changeSettings({ layout: "caption" });
+    if (name === "caption" && pageSettings(current(), state.settings).layout === "full") changeSettings({ layout: "caption" });
     setTool(name);
   });
 }
@@ -1448,6 +1477,12 @@ byId("layout-options").onclick = event => {
   else changeSettings({ layout: option.dataset.layout });
 };
 byId("edit-collage").onclick = () => collageEditor.open();
+for (const id of ["text-open", "mobile-text", "empty-text"]) {
+  byId(id).onclick = () => { if (!state.busy && !state.practice) textEditor.open(); };
+}
+byId("edit-text").onclick = () => {
+  if (!state.busy && current()?.textSheet) textEditor.open(current());
+};
 preview.addEventListener("click", event => {
   const page = previewGeometry;
   if (state.settings.layout !== "custom" || !page?.sections || previewPending) return;
@@ -1928,6 +1963,32 @@ async function start() {
   QuickTour.mount();
 }
 
+async function saveTextSheet(values, original) {
+  if (state.practice) throw new Error("Сначала заверши обучение.");
+  if (!state.db) throw new Error("Браузер не может сохранить лист в альбоме. Скачай JPG или PDF.");
+  if (!original) {
+    const card = Album.makeCard({ ...values, captionStyle: "sans", showDate: false, fit: "contain" });
+    await addCards([card]);
+    return card;
+  }
+  const index = state.cards.indexOf(original);
+  if (index < 0 || !original.textSheet) throw new Error("Этот лист уже закрыт. Открой его снова.");
+  const card = { ...original, ...values };
+  if (card.giftLink) card.giftChanged = true;
+  await writeCards([card]);
+  // Both full images and thumbnails are cached under the original card id.
+  imageCache.delete(card.id);
+  if (thumbURLs.has(card.id)) URL.revokeObjectURL(thumbURLs.get(card.id));
+  thumbURLs.delete(card.id);
+  state.cards[index] = card;
+  refresh();
+  return card;
+}
+
+const textEditor = TextSheet.mount({
+  ready: printFonts, onSave: saveTextSheet, onPrint: preparePrint, onDownload: download,
+  busy: withBusy, showLarge: canvas => SheetDetail.open(canvas), notice
+});
 const mainPaper = CollageEditor.bindPalette(byId("palette"), paper => changeSettings({ paper }));
 const collageEditor = CollageEditor.mount({
   getCards: catalog,
@@ -1942,7 +2003,8 @@ const collageEditor = CollageEditor.mount({
     setTool(null);
     changeSettings({ layout: "custom", collage, paper });
   },
-  onAddPhotos: importImages
+  onAddPhotos: importImages,
+  onAddText: (place, card, landscape) => textEditor.open(card, place, landscape)
 });
 
 start();

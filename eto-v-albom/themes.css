@@ -57,13 +57,13 @@
   --season-stamp:url("keepsakes/coast.webp"); --season-flower:url("keepsakes/chamomile.webp");
   --tape:linear-gradient(90deg,#d5ba87bb,#e7ce9dcd 58%,#c5a36bb8),url(grain.svg);
 }
-:root[data-decor=on][data-season]:not([data-season=original]) :is(.workspace,.collage-dialog,.proof-dialog,.format-dialog) {
+:root[data-decor=on][data-season]:not([data-season=original]) :is(.workspace,.collage-dialog,.text-dialog,.proof-dialog,.format-dialog) {
   --paper-blue:var(--season-mat);
   --postage-art:var(--season-stamp); --pressed-flower:var(--season-flower);
   --squares:linear-gradient(90deg,var(--week-grid) 1px,transparent 1px),linear-gradient(var(--week-grid) 1px,transparent 1px);
 }
 :root[data-decor=on][data-season]:not([data-season=original]) .brand { color:var(--ink) }
-:root[data-decor=on][data-season]:not([data-season=original]) :is(.workspace,.collage-dialog) .tape { background:var(--tape) }
+:root[data-decor=on][data-season]:not([data-season=original]) :is(.workspace,.collage-dialog,.text-dialog) .tape { background:var(--tape) }
 :root[data-decor=on][data-season]:not([data-season=original]) .memory-button { background:var(--season-mat); border-color:var(--line) }
 :root[data-decor=on]:is([data-season=winter],[data-season=autumn]) :is(.postage,.herbarium)::before {
   background-image:url("keepsakes/seasons.webp"); background-size:200% 200%; background-repeat:no-repeat;

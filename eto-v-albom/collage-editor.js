@@ -12,7 +12,7 @@ const CollageEditor = (() => {
   }
 
   function bindPalette(container, change) {
-    const surface = container.closest(".workspace, .collage-dialog");
+    const surface = container.closest(".workspace, .collage-dialog, .text-dialog");
     const presets = [...container.querySelectorAll("[data-paper]")];
     const picker = container.querySelector('input[type="color"]');
     container.addEventListener("click", event => {
@@ -50,7 +50,7 @@ const CollageEditor = (() => {
   }
 
   function mount({ getCards, getSelection, getSettings, titleFor, thumbElement, photoTile, searchCards, loadImage,
-    getDraft, saveDraft, notice, onApply, onAddPhotos }) {
+    getDraft, saveDraft, notice, onApply, onAddPhotos, onAddText }) {
     const dialog = byId("collage-dialog");
     const counts = byId("collage-counts");
     const templates = byId("collage-templates");
@@ -151,7 +151,7 @@ const CollageEditor = (() => {
     function freshSlot(card, showCaption) {
       return {
         cardId: card?.id || "", showCaption, caption: null, showDate: card?.showDate === true, date: null, time: null,
-        fit: "cover", zoom: null, cropX: null, cropY: null
+        fit: card?.textSheet ? "contain" : "cover", zoom: null, cropX: null, cropY: null
       };
     }
 
@@ -346,6 +346,8 @@ const CollageEditor = (() => {
       reflect(fitAll, "textContent", activeSlots().every(item => item.fit === "contain") ? "Заполнить все" : "Вписать все");
       reflect(byId("collage-empty"), "hidden", !card);
       reflect(byId("collage-photo-options"), "hidden", !card);
+      reflect(byId("collage-smart"), "hidden", !!card?.textSheet);
+      reflect(byId("collage-edit-text"), "hidden", !card?.textSheet);
       reflect(fit, "value", selected.fit);
       reflect(byId("collage-zoom-control"), "hidden", !card || selected.fit !== "cover");
       reflect(zoom, "value", String(selected.zoom ?? card?.zoom ?? 1));
@@ -622,6 +624,7 @@ const CollageEditor = (() => {
     function setSlotPhoto(section, cardId) {
       if (section.cardId === cardId) return;
       const card = album.get(cardId);
+      if (card?.textSheet) section.fit = "contain";
       Object.assign(section, { cardId, caption: null, zoom: null, cropX: null, cropY: null,
         date: null, time: null, showDate: Boolean(card?.showDate) });
     }
@@ -828,6 +831,70 @@ const CollageEditor = (() => {
     byId("collage-all-captions").addEventListener("click", () => setAllCaptions(true));
     byId("collage-no-captions").addEventListener("click", () => setAllCaptions(false));
 
+    function placeCards(cards, wasDemo, fromPicker) {
+      indexPhotos();
+      let restoringPhotos = false;
+      if (wasDemo) {
+        // Never mix a personal print with sample photos, text or share links.
+        const saved = getDraft();
+        if (saved) {
+          restoringPhotos = true;
+          draft = { ...Album.normalizeCollage(saved), paper: Album.paperChoice(saved.paper) };
+          fillSlots();
+          activeSlot = draft.slots.findIndex(item => !item.cardId);
+          if (activeSlot < 0 || activeSlot >= count()) activeSlot = 0;
+        } else {
+          draft.slots = [];
+          fillSlots();
+          if (!fromPicker) for (const section of draft.slots) setSlotPhoto(section, "");
+          else activeSlot = 0;
+        }
+        resetHistory();
+        // Nothing in the new library was printed or applied yet.
+        initial = "";
+      }
+      if (fromPicker) {
+        if (wasDemo) picked.clear();
+        const room = 9 - picked.size;
+        for (const card of cards.slice(0, room)) picked.add(card.id);
+        if (cards.length > room) notice("В коллаже до девяти снимков. Все новые фото добавлены в альбом.");
+        renderPicker();
+        redraw();
+        return;
+      }
+      const order = restoringPhotos && slot().cardId ? [] : [activeSlot];
+      for (let i = 1; i < count(); i++) {
+        const index = (activeSlot + i) % count();
+        if (!draft.slots[index].cardId) order.push(index);
+      }
+      cards.slice(0, order.length).forEach((card, i) => setSlotPhoto(draft.slots[order[i]], card.id));
+      if (!order.length) status.textContent = "В черновике все места заняты. Новые фото добавлены в альбом.";
+      else if (cards.length > order.length) status.textContent = "Остальные фото добавлены в альбом.";
+      redraw();
+    }
+
+    byId("collage-load-text").onclick = () => {
+      if (!draft || importing || tutorial) return;
+      const wasDemo = getCards().some(card => card.demo);
+      stopDrag();
+      const area = renderedPage?.sections[activeSlot];
+      onAddText(card => {
+        if (!draft) return;
+        status.textContent = "";
+        placeCards([card], wasDemo, false);
+        notice("Лист добавлен в альбом.");
+      }, null, area && area.width > area.height);
+    };
+    byId("collage-edit-text").onclick = () => {
+      const card = album.get(slot()?.cardId);
+      if (!draft || importing || tutorial || !card?.textSheet) return;
+      stopDrag();
+      onAddText(() => {
+        indexPhotos();
+        redraw();
+        notice("Текст обновлён в коллаже и альбоме.");
+      }, card);
+    };
     byId("collage-load-photo").addEventListener("click", () => fileInput.click());
     const pickerInput = byId("picker-files");
     byId("picker-add").onclick = () => pickerInput.click();
@@ -849,45 +916,7 @@ const CollageEditor = (() => {
         const cards = await onAddPhotos(files);
         status.textContent = "";
         if (!draft || !cards?.length) return;
-        indexPhotos();
-        let restoringPhotos = false;
-        if (wasDemo) {
-          // Never mix a personal print with sample photos, text or share links.
-          const saved = getDraft();
-          if (saved) {
-            restoringPhotos = true;
-            draft = { ...Album.normalizeCollage(saved), paper: Album.paperChoice(saved.paper) };
-            fillSlots();
-            activeSlot = draft.slots.findIndex(item => !item.cardId);
-            if (activeSlot < 0 || activeSlot >= count()) activeSlot = 0;
-          } else {
-            draft.slots = [];
-            fillSlots();
-            if (!fromPicker) for (const section of draft.slots) setSlotPhoto(section, "");
-            else activeSlot = 0;
-          }
-          resetHistory();
-          // Nothing in the new library was printed or applied yet.
-          initial = "";
-        }
-        if (fromPicker) {
-          if (wasDemo) picked.clear();
-          const room = 9 - picked.size;
-          for (const card of cards.slice(0, room)) picked.add(card.id);
-          if (cards.length > room) notice("В коллаже до девяти снимков. Все новые фото добавлены в альбом.");
-          renderPicker();
-          redraw();
-          return;
-        }
-        const order = restoringPhotos && slot().cardId ? [] : [activeSlot];
-        for (let i = 1; i < count(); i++) {
-          const index = (activeSlot + i) % count();
-          if (!draft.slots[index].cardId) order.push(index);
-        }
-        cards.slice(0, order.length).forEach((card, i) => setSlotPhoto(draft.slots[order[i]], card.id));
-        if (!order.length) status.textContent = "В черновике все места заняты. Новые фото добавлены в альбом.";
-        else if (cards.length > order.length) status.textContent = "Остальные фото добавлены в альбом.";
-        redraw();
+        placeCards(cards, wasDemo, fromPicker);
       } catch (error) {
         if (error?.name === "AbortError") status.textContent = "";
         else {

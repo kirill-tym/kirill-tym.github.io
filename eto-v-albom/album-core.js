@@ -207,6 +207,22 @@ const Album = (() => {
     return PAPER_COLORS[choice] || choice;
   }
 
+  // A text sheet always has its JPEG as a fallback for older versions.
+  const textSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72];
+  function cleanTextSheet(value) {
+    if (typeof value?.text !== "string" || value.text.length > 10000 || !value.text.trim()) return null;
+    return {
+      text: value.text.replace(/\r\n?/g, "\n"),
+      font: ["hand", "marck", "bad", "classic"].includes(value.font) ? value.font : "sans",
+      size: textSizes.includes(value.size) ? value.size : 0,
+      align: ["left", "right"].includes(value.align) ? value.align : "center",
+      valign: ["top", "bottom"].includes(value.valign) ? value.valign : "middle",
+      orientation: value.orientation === "landscape" ? "landscape" : "portrait",
+      ...(value.framed === true ? { framed: true } : {}),
+      paper: paperChoice(value.paper ?? "white")
+    };
+  }
+
   function captionColors(background) {
     const channels = [1, 3, 5].map(offset => parseInt(background.slice(offset, offset + 2), 16) / 255)
       .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
@@ -764,7 +780,7 @@ const Album = (() => {
       zoom: slot?.zoom ?? card.zoom,
       cropX: slot?.cropX ?? card.cropX,
       cropY: slot?.cropY ?? card.cropY
-    }, frame, background);
+    }, frame, card.textSheet ? paperColor(card.textSheet.paper) : background);
     drawGiftQR(ctx, card, frame);
     return photo;
   }
@@ -1003,9 +1019,10 @@ const Album = (() => {
       if (totalSize * 4 / 3 > ARCHIVE_LIMIT - 1024 * 1024) {
         throw new Error("Копия получается больше 160 МБ.");
       }
-      const { src, demo, pendingGiftLink, giftLink, ...entry } = card;
+      const { src, demo, pendingGiftLink, giftLink, textSheet, ...entry } = card;
       entries.push({
         ...entry,
+        ...(!gift && textSheet ? { textSheet: cleanTextSheet(textSheet) } : {}),
         ...(!gift && cleanGiftLink(giftLink) ? { giftLink } : {}),
         image: await blobToData(image),
         thumbnail: card.thumbnail ? await blobToData(card.thumbnail) : null,
@@ -1036,10 +1053,12 @@ const Album = (() => {
       const image = dataToBlob(item.image, jpeg, 28 * 1024 * 1024);
       const decoded = await imageFrom(image);
       const id = typeof item.id === "string" && /^[\w-]{4,80}$/.test(item.id) ? item.id : newId();
+      const textSheet = !data.gift && cleanTextSheet(item.textSheet);
       if (ids.has(id)) throw new Error("В файле повторяется одна и та же карточка.");
       ids.add(id);
       cards.push(makeCard({
         id, image, width: decoded.naturalWidth, height: decoded.naturalHeight,
+        ...(textSheet ? { textSheet } : {}),
         added: safeNumber(item.added, 0, 8640000000000000, Date.now()),
         thumbnail: item.thumbnail ? dataToBlob(item.thumbnail, jpeg, 1024 * 1024) : null,
         name: str(item.name, 100) || "Фото", date: validDate(item.date) ? item.date : "", time: cleanTime(item.time),
@@ -1066,5 +1085,6 @@ const Album = (() => {
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
     collageTemplates, collageTemplate, collageSections, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle, cleanSignature, drawInk, cleanAdjust,
     getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, drawPhoto, drawInscription, drawGiftQR, wrappedText, fitImage, toPixels, cropAfterDrag, beginPinch, cropAfterPinch,
+    captionColors, cleanTextSheet, textSizes, dpi: DPI,
     supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
 })();

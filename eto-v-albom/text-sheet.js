@@ -125,7 +125,7 @@ const TextSheet = (() => {
     const buttons = ["print", "save", "jpg", "pdf", "expand"].map(get);
     const position = dialog.querySelectorAll("[data-align],[data-valign]");
     let sheet, editing, insert, draft, cleared, frame, result;
-    let loading = true, working = false;
+    let loading = true, working = false, tutorial = false;
     const syncPaper = CollageEditor.bindPalette(get("palette"), paper => { sheet.paper = paper; update(); });
     for (const pt of Album.textSizes) size.add(new Option(pt + " пт", pt));
 
@@ -203,13 +203,15 @@ const TextSheet = (() => {
       if (!frame) frame = requestAnimationFrame(render);
     }
 
-    function open(card = null, onInsert = null, landscape = false) {
+    function open(card = null, onInsert = null, landscape = false, example = null) {
       if (dialog.open || working) return;
       editing = card;
       insert = onInsert;
-      sheet = card ? { ...card.textSheet } : draft ? { ...draft } : blank();
+      tutorial = !!example;
+      sheet = tutorial ? { ...example } : { ...(card?.textSheet || draft || blank()) };
       if (landscape && !draft && !card) sheet.orientation = "landscape";
       cleared = null;
+      body.readOnly = tutorial;
       body.value = sheet.text;
       font.value = sheet.font;
       size.value = String(sheet.size);
@@ -222,12 +224,15 @@ const TextSheet = (() => {
       update();
       render();
       dialog.scrollTop = dialog.querySelector(".text-fields").scrollTop = 0;
-      body.focus({ preventScroll: true });
-      body.setSelectionRange(body.value.length, body.value.length);
+      if (!tutorial) {
+        body.focus({ preventScroll: true });
+        body.setSelectionRange(body.value.length, body.value.length);
+      }
     }
 
     function close(saved = false) {
-      if (!editing) draft = !saved && sheet.text.trim() ? { ...sheet } : null;
+      if (!editing && !tutorial) draft = !saved && sheet.text.trim() ? { ...sheet } : null;
+      tutorial = body.readOnly = false;
       dialog.close();
       viewport?.removeEventListener("resize", resize);
       viewport?.removeEventListener("scroll", resize);
@@ -239,7 +244,7 @@ const TextSheet = (() => {
     }
 
     async function run(button) {
-      if (working || loading) return;
+      if (working || loading || tutorial) return;
       render();
       if (!result?.pt) return;
       await busy(button, async () => {
@@ -302,7 +307,20 @@ const TextSheet = (() => {
       }
     });
     ready.then(() => { loading = false; if (dialog.open) render(); });
-    return { open };
+    // The tour shares the renderer, never the unfinished draft or output actions.
+    const practice = {
+      open: (snapshot = blank()) => open(null, null, false, snapshot),
+      close: () => { if (tutorial) close(); },
+      snapshot: () => tutorial ? { ...sheet } : undefined,
+      refresh: () => { if (tutorial) render(); },
+      card() {
+        if (!tutorial || !result?.pt) return null;
+        return Album.makeCard({ id: "practice-sheet", name: "Лист с текстом", demo: true,
+          src: canvas.toDataURL("image/jpeg", .95), width: canvas.width, height: canvas.height,
+          fit: "contain", textSheet: { ...sheet }, showDate: false });
+      }
+    };
+    return { open, practice };
   }
   return { mount };
 })();

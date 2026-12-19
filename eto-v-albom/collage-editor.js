@@ -287,11 +287,11 @@ const CollageEditor = (() => {
     }
 
     // While the editor is modal its library only changes on import.
-    function indexPhotos() {
+    function indexPhotos(cards = getCards()) {
       album.clear();
       photoButtons.clear();
       markedPhotos.clear();
-      photo.replaceChildren(...getCards().map(item => {
+      photo.replaceChildren(...cards.map(item => {
         album.set(item.id, item);
         const button = makeButton("", titleFor(item));
         button.dataset.photo = item.id;
@@ -1005,6 +1005,14 @@ const CollageEditor = (() => {
 
     return {
       open, ready: () => previewReady,
+      showPracticeSheet(card) {
+        if (!tutorial || !draft || !card?.demo || !card.textSheet) return;
+        indexPhotos([card, ...getCards()]);
+        // Keep this sample local to the dialog, even when a lesson is replayed.
+        previewImages.set(card, Album.imageFrom(card.src));
+        setSlotPhoto(slot(), card.id);
+        redraw();
+      },
       snapshot: () => draft && { ...Album.normalizeCollage(draft), paper: draft.paper }
     };
   }

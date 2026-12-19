@@ -12,6 +12,8 @@ const QuickTour = (() => {
   const targets = get("tour-targets"), choices = get("tour-choices"), topics = get("tour-topics");
   const help = get("open-tour");
   const compact = matchMedia("(max-width:780px), (max-width:980px) and (max-height:525px)");
+  const sideways = matchMedia("(min-width:560px) and (max-width:980px) and (max-height:525px)");
+  const version = find('meta[name="album-version"]').content;
   const limit = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
   const visible = el => el && el.getClientRects().length && !el.disabled;
   const press = el => el.click();
@@ -22,6 +24,8 @@ const QuickTour = (() => {
   const picked = () => all('#picker-photos [aria-pressed="true"]').sort((a,b) => a.dataset.order - b.dataset.order);
   const slot = () => find('#collage-slots [aria-pressed="true"]')?.dataset.slot;
   const selection = () => picked().length;
+  // Give every new interactive topic a stable icon and its first release.
+  // Older installations receive only topics they have not been offered yet.
   const topicsList = [
     { name:"Фото", title:"Фото и кадрирование", icon:"photo", steps:[
       { id:"add", target:"#add-photos", title:"Добавь фото через «+»", copy:"Потренируемся на примерах. Твой альбом не изменится." },
@@ -41,6 +45,25 @@ const QuickTour = (() => {
         copy:"«Свой почерк» — для подписи пальцем." },
       { id:"label", target:"#preview", type:"info", title:() => "Шрифт «" + get("font-name").textContent + "»",
         copy:"В коллаже сохранится этот же шрифт." }
+    ]},
+    { name:"Текст", title:"Текст без фото", icon:"sheet", since:"3.1.1", steps:[
+      { id:"sheet-open", tool:() => sideways.matches ? "layout" : undefined,
+        target:() => app.classList.contains("empty") ? get("empty-text") :
+          get(compact.matches && !sideways.matches ? "mobile-text" : "text-open"),
+        title:() => app.classList.contains("empty") ? "Нажми «Напечатать текст»" : "Нажми «Текст»",
+        copy:"Теперь можно печатать без фото. Попробуем на примере." },
+      { id:"sheet-write", screen:"sheet", target:"#text-body", title:"Нажми на поле",
+        copy:"Вставим фразу для примера.", action:el => input(el, "Счастье в мелочах") },
+      { id:"sheet-font", screen:"sheet", target:"#text-font", type:"fonts",
+        title:"Выбери шрифт", copy:"«Авто» подбирает размер под лист." },
+      { id:"sheet-rotate", screen:"sheet", target:"#text-rotate", title:"Поверни лист", action:press },
+      { id:"sheet-output", screen:"sheet", target:".text-actions", type:"info", title:"Лист готов",
+        copy:"«Печатать» откроет просмотр. «В альбом» сохранит лист для правок.",
+        next:"К коллажу", action:() => { session.sheet = textEditor.practice.card(); } },
+      { id:"sheet-add", screen:"collage", target:"#collage-load-text",
+        title:"Нажми «Текст» в секции", copy:"Впиши фразу и выбери «В коллаж». Для примера возьмём нашу." },
+      { id:"sheet-result", screen:"collage", target:'#collage-hitboxes [data-slot="0"]', type:"info",
+        title:"Фраза на месте", copy:"Для правки нажми «Изменить текст» в этой секции." }
     ]},
     { name:"Ещё", title:"QR и Студия", icon:"spark", steps:[
       { id:"message", target:() => compact.matches ? get("mobile-memory") : get("open-memory"), title:"Открой QR-код" },
@@ -90,6 +113,7 @@ const QuickTour = (() => {
   ];
   const screens = {
     album:   { id:"album-dialog", show:() => get("open-album").click() },
+    sheet:   { id:"text-dialog", show:() => textEditor.practice.open(), close:() => textEditor.practice.close() },
     message: { id:"memory-dialog", show:() => openMemory({ tutorial:true }) },
     studio:  { id:"studio-home", show:() => get("open-studio").click() },
     collage: { id:"collage-dialog", show:() => find('#layout-options [data-layout="custom"]').click() },
@@ -98,6 +122,7 @@ const QuickTour = (() => {
     save:    { id:"save-dialog", show:() => showSaveOptions() }
   };
   let session = null, step = null, chapter = null, only = false;
+  let route = topicsList, news = false;
   let frame = 0, observer = null, started = false, moving = false;
   let undo = [], controls = [], pan = null, entry = null;
   const recap = { id:"result", screen:"proof", target:"#large-preview", type:"info",
@@ -108,13 +133,16 @@ const QuickTour = (() => {
     return sequence;
   };
   const label = value => typeof value === "function" ? value() : value || "";
+  const activeTool = () => compact.matches ? label(step.tool) || undefined : undefined;
   const target = () => typeof step.target === "function" ? step.target() : find(step.target);
-  const hasNext = () => step !== steps().at(-1) || (!only && chapter !== topicsList.at(-1));
+  const hasNext = () => step !== steps().at(-1) || chapter !== route.at(-1);
   const screenDialog = name => find("#" + screens[name].id + "[open]");
 
   function closeScreens(except = []) {
     for (const name of Object.keys(screens).reverse()) {
-      if (!except.includes(name)) screenDialog(name)?.close();
+      if (except.includes(name)) continue;
+      if (screens[name].close) screens[name].close();
+      else screenDialog(name)?.close();
     }
   }
 
@@ -146,9 +174,9 @@ const QuickTour = (() => {
   function checkpoint() {
     if (!state.practice) return { step, chapter };
     const { cards, selected, settings } = state;
-    const editing = screenDialog("collage");
+    const editing = chapter.icon === "sheet" ? null : screenDialog("collage");
     const draft = editing && collageEditor.snapshot();
-    return { step, chapter, data:JSON.stringify({ cards, selected, settings }),
+    return { step, chapter, data:JSON.stringify({ cards, selected, settings }), sheet:textEditor.practice.snapshot(),
       draft, section:editing?.classList.contains("editing-slot") ? Number(slot()) : null,
       picks:screenDialog("picker") && picked().map(el => el.dataset.pick) };
   }
@@ -157,7 +185,7 @@ const QuickTour = (() => {
     const currentSession = session;
     const keep = step.screen === "picker" ? ["collage","picker"] : step.screen ? [step.screen] : [];
     closeScreens(saved ? [] : keep);
-    if (step.id === "add") {
+    if (step.id === "add" || (step.id === "sheet-open" && (saved ? !saved.data : !session.restore))) {
       session.restore?.();
       session.restore = null;
     } else if (!session.restore) {
@@ -179,7 +207,9 @@ const QuickTour = (() => {
     let raised = false;
     for (const name of keep) {
       if (screenDialog(name)) continue;
-      if (name === "collage" && saved) collageEditor.open(saved.section, { tutorial:true });
+      if (name === "sheet" && saved) textEditor.practice.open(saved.sheet);
+      else if (name === "collage" && chapter.icon === "sheet") collageEditor.open(0, { tutorial:true });
+      else if (name === "collage" && saved) collageEditor.open(saved.section, { tutorial:true });
       else screens[name].show();
       if (!screenDialog(name)) throw new Error("Tour screen unavailable: " + name);
       raised = true;
@@ -193,6 +223,12 @@ const QuickTour = (() => {
     // the same task so the lower controls never receive an unintended click.
     if (raised && guide.open) guide.close();
     if (!guide.open) guide.showModal();
+    if (step.id === "sheet-result") collageEditor.showPracticeSheet(session.sheet);
+    if (screenDialog("sheet")) {
+      await printFonts;
+      if (session !== currentSession) return;
+      textEditor.practice.refresh();
+    }
     if (screenDialog("collage")) await collageEditor.ready();
     else if (state.practice) await previewReady;
     if (session !== currentSession) return;
@@ -217,14 +253,17 @@ const QuickTour = (() => {
     }
   }
 
-  function startTopic(topic) {
-    transition(() => {
+  function startTopic(topic, updates = null) {
+    return transition(() => {
       closeScreens();
       session.restore?.();
       session.restore = null;
+      session.sheet = null;
       undo = [];
       only = Boolean(topic);
-      chapter = topic || topicsList[0];
+      news = !!updates;
+      route = updates || (topic ? [topic] : topicsList);
+      chapter = route[0];
       step = steps()[0];
       return show();
     });
@@ -252,7 +291,7 @@ const QuickTour = (() => {
       const sequence = steps();
       step = sequence[sequence.indexOf(step) + 1];
       if (!step) {
-        chapter = topicsList[topicsList.indexOf(chapter) + 1];
+        chapter = route[route.indexOf(chapter) + 1];
         step = steps()[0];
       }
       await show();
@@ -297,6 +336,7 @@ const QuickTour = (() => {
       const option = button(topic.title, () => startTopic(topic));
       option.dataset.topic = topic.icon;
       option.prepend(useIcon(topic.icon));
+      if (topic.since === version) option.append(textElement("span", "Новое", "tour-new"));
       option.append(useIcon("arrow"));
       return option;
     }), start);
@@ -323,11 +363,12 @@ const QuickTour = (() => {
     tap.hidden = !!step.group || !!step.type && step.type !== "drag";
     tap.onclick = step.type === "drag" ? null : () => advance(el);
     if (step.type === "fonts") {
-      for (const style of get("font").options) {
+      const select = el.matches("select") ? el : el.querySelector("select");
+      for (const style of select.options) {
         if (style.value === "ink" || style.value === "legacy") continue;
         const option = button(style.text, () => {
           if (moving) return;
-          input(get("font"), style.value, "change");
+          input(select, style.value, "change");
           advance();
         });
         option.dataset.font = style.value;
@@ -360,7 +401,8 @@ const QuickTour = (() => {
 
   function updateCount(sequence) {
     const pos = sequence.indexOf(step) + 1;
-    const count = chapter.name + " · " + pos + "/" + sequence.length;
+    const heading = news ? route.length === 1 ? "Новое" : "Новое · " + chapter.name : chapter.name;
+    const count = heading + " · " + pos + "/" + sequence.length;
     if (get("tour-count").textContent === count) return;
     get("tour-count").textContent = count;
     topics.setAttribute("aria-label", count + ". Все темы");
@@ -370,7 +412,7 @@ const QuickTour = (() => {
     // A resize can happen while choosing a topic or decoding an example.
     // Desktop exposes the settings directly, without a mobile tab to open.
     if (step.mobile && !compact.matches) step = steps()[0];
-    setTool(compact.matches ? step.tool : null);
+    setTool(activeTool());
     entry = checkpoint();
     guide.dataset.step = step.id;
     guide.dataset.phase = step.type === "info" ? "answer" : "prompt";
@@ -378,11 +420,13 @@ const QuickTour = (() => {
     back.hidden = !undo.length && !only;
     const sequence = steps();
     updateCount(sequence);
-    get("tour-dots").replaceChildren(...topicsList.map((item, i) => {
+    const progress = news ? route : topicsList;
+    get("tour-dots").replaceChildren(...progress.map((item, i) => {
       const dot = document.createElement("i");
-      if (only ? item === chapter : i <= topicsList.indexOf(chapter)) dot.className = "filled";
+      if (only ? item === chapter : i <= progress.indexOf(chapter)) dot.className = "filled";
       return dot;
     }));
+    get("tour-dots").hidden = news && route.length === 1;
     get("tour-title").textContent = label(step.title);
     get("tour-copy").textContent = step.id === "label" && only ? "Шрифт можно менять для каждого снимка." : label(step.copy);
     get("tour-skip").textContent = "Пропустить";
@@ -390,9 +434,9 @@ const QuickTour = (() => {
     get("tour-actions").hidden = !hasActions;
     get("tour-again").hidden = step.id !== "label";
     get("tour-skip").hidden = hasActions && !hasNext();
-    const upcoming = topicsList[topicsList.indexOf(chapter) + 1];
-    next.querySelector("span").textContent = !hasNext() ? "Готово" : step !== sequence.at(-1) ? "Дальше" :
-      upcoming.icon === "spark" ? upcoming.title : upcoming.name;
+    const upcoming = route[route.indexOf(chapter) + 1];
+    next.querySelector("span").textContent = !hasNext() ? "Готово" : step.next || (step !== sequence.at(-1) ? "Дальше" :
+      upcoming.icon === "spark" ? upcoming.title : upcoming.name);
     next.querySelector("use").setAttribute("href", hasNext() ? "#i-arrow" : "#i-check");
     const el = target();
     if (!visible(el)) throw new Error("Tour control unavailable: " + step.id);
@@ -416,7 +460,7 @@ const QuickTour = (() => {
       frame = 0;
       if (!session || moving || !step || guide.dataset.phase === "menu") return;
       if (step.mobile && !compact.matches) { advance(); return; }
-      const tool = compact.matches ? step.tool : undefined;
+      const tool = activeTool();
       if (app.dataset.tool !== tool) setTool(tool);
       updateCount(steps());
       if (visible(target())) place();
@@ -517,9 +561,9 @@ const QuickTour = (() => {
     note.style.setProperty("--tip", tip + "px");
   }
 
-  function begin(manual) {
-    if (session || document.hidden || state.busy || state.recording || state.recordingPending || drag ||
-        document.querySelector("dialog[open]")) return;
+  async function begin(manual, updates = null) {
+    if (session || (!manual && started) || document.hidden || state.busy || state.recording ||
+        state.recordingPending || drag || document.querySelector("dialog[open]")) return false;
     started = true;
     session = { manual, x:window.scrollX, y:window.scrollY, tool:app.dataset.tool };
     setTool(null);
@@ -528,18 +572,55 @@ const QuickTour = (() => {
     window.addEventListener("scroll", schedule, true);
     window.visualViewport?.addEventListener("resize", schedule);
     if (manual) menu();
-    else startTopic(null);
-    for (const name of ["localStorage","sessionStorage"]) {
-      try { window[name].setItem(key, "1"); break; } catch { /* Storage may be restricted. */ }
-    }
+    else await startTopic(null, updates);
+    return guide.open;
   }
 
-  function firstVisit() {
+  // Keep the 3.0.2 completion marker. A new lesson has its own marker, so
+  // skipped releases, patches and rollbacks do not replay familiar chapters.
+  const lessonKey = topic => key + ":" + topic.since + ":" + topic.icon;
+  const lessons = topicsList.filter(topic => topic.since);
+  const previousKey = key.replace(/v2$/, "v1");
+  async function firstVisit() {
     if (started || document.hidden) return;
+    const db = state.db;
+    const names = [key, previousKey, ...lessons.map(lessonKey)];
+    const seen = new Set();
     for (const name of ["localStorage","sessionStorage"]) {
-      try { if (window[name].getItem(key)) return; } catch { /* Private browsing. */ }
+      try {
+        const storage = window[name];
+        for (const id of names) if (storage.getItem(id)) seen.add(id);
+      } catch { /* Restricted browser. */ }
     }
-    begin(false);
+    // A second tab may briefly see a stale localStorage snapshot. IndexedDB
+    // also works when localStorage is read-only or blocked by the browser.
+    if (db && (!seen.has(key) || lessons.some(topic => !seen.has(lessonKey(topic))))) {
+      try {
+        const saved = await Album.readStore(db, "settings", key);
+        if (Array.isArray(saved)) for (const id of names) if (saved.includes(id)) seen.add(id);
+      } catch { /* The in-memory edition still has a tour. */ }
+    }
+    const returning = seen.has(key) || seen.has(previousKey);
+    const pending = lessons.filter(topic => !seen.has(lessonKey(topic)));
+    if (returning && !pending.length) return;
+    if (!await begin(false, returning ? pending : null)) return;
+    // Count the first successful display, including a deliberate skip. The
+    // help button can always replay a lesson without resetting these marks.
+    const offered = [key, ...pending.map(lessonKey)];
+    for (const name of ["localStorage","sessionStorage"]) {
+      try {
+        for (const id of offered) window[name].setItem(id, "1");
+        break;
+      } catch { /* Quota or read-only storage. */ }
+    }
+    // Commit this device-only flag before handing the lock to the next tab.
+    // It must not change the album revision or be treated as an album edit.
+    if (db) {
+      for (const id of offered) seen.add(id);
+      try {
+        await Album.writeStores(db, ["settings"], tx => tx.objectStore("settings").put([...seen], key), { probe:true });
+      } catch { /* No persistent storage is available. */ }
+    }
   }
 
   function mount() {
@@ -591,14 +672,15 @@ const QuickTour = (() => {
     }
     help.disabled = false;
     help.onclick = () => begin(true);
-    const auto = () => {
-      if (document.hidden) return;
-      document.removeEventListener("visibilitychange", auto);
-      if (navigator.locks) navigator.locks.request(key, firstVisit).catch(firstVisit);
-      else firstVisit();
+    const auto = async () => {
+      if (!document.hidden) {
+        if (navigator.locks) await navigator.locks.request(key, firstVisit).catch(firstVisit);
+        else await firstVisit();
+      }
+      // The tab may have gone into the background while awaiting the lock.
+      if (!started && document.hidden) document.addEventListener("visibilitychange", auto, { once:true });
     };
-    if (document.hidden) document.addEventListener("visibilitychange", auto);
-    else auto();
+    auto();
   }
   return { mount };
 })();

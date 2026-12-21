@@ -14,7 +14,7 @@ const TextSheet = (() => {
 
   // Measure in real print pixels. Preserve paragraphs and prefer whole words.
   // Very long words (including links) can break between grapheme clusters.
-  function layout(ctx, sheet, paragraphs, pt, width, height) {
+  function layout(ctx, sheet, paragraphs, pt, width, height, compact) {
     const [weight, family, spacing] = fonts[sheet.font];
     const px = pt * Album.dpi / 72;
     const advance = px * spacing;
@@ -24,7 +24,7 @@ const TextSheet = (() => {
       return Math.max(m.width, m.actualBoundingBoxRight) + Math.max(0, m.actualBoundingBoxLeft) <= width;
     };
     const lines = [];
-    let bottom = 0;
+    let bottom = 0, tightBottom = 0;
     function append(text) {
       const metrics = ctx.measureText(text || "Ау");
       const left = Math.max(0, metrics.actualBoundingBoxLeft);
@@ -32,13 +32,19 @@ const TextSheet = (() => {
       const ascent = Math.max(0, metrics.actualBoundingBoxAscent);
       const descent = Math.max(0, metrics.actualBoundingBoxDescent);
       const prev = lines.at(-1);
-      const baseline = prev ? Math.max(prev.baseline + advance, bottom + px * .12 + ascent) : ascent;
+      const gap = px * .12 + ascent;
+      const baseline = prev ? Math.max(prev.baseline + advance, bottom + gap) : ascent;
+      // Keep actual ink bounds apart, including accents, descenders and emoji.
+      // A blank paragraph still leaves a deliberate gap in a crowded letter.
+      const tight = !compact ? baseline : !prev ? ascent :
+        Math.max(prev.tight + px * (text && prev.text ? 1.10 : .78), tightBottom + gap);
       bottom = baseline + descent;
+      tightBottom = tight + descent;
       let x = left;
       if (sheet.align === "right") x = width - right;
       if (sheet.align === "center") x = (width + left - right) / 2;
-      lines.push({ text, x, baseline });
-      return bottom <= height;
+      lines.push({ text, x, baseline, tight });
+      return tightBottom <= height;
     }
     for (const paragraph of paragraphs) {
       let line = "", gap = "";
@@ -50,7 +56,8 @@ const TextSheet = (() => {
         if (line && !append(line)) return null;
         line = token;
         if (fits(token)) continue;
-        if (!sheet.size && pt > 14) return null;
+        // Auto and the suggested size must break long words the same way.
+        if (pt !== sheet.size && pt > 14) return null;
         line = "";
         const parts = segmenter ? segmenter.segment(token) : token;
         for (const part of parts) {
@@ -63,6 +70,12 @@ const TextSheet = (() => {
         }
       }
       if (!append(line)) return null;
+    }
+    if (bottom > height) {
+      // Use only as much compression as needed to fit the last line.
+      const amount = (bottom - height) / (bottom - tightBottom);
+      for (const line of lines) line.baseline += amount * (line.tight - line.baseline);
+      bottom = height;
     }
     return { lines, bottom, pt, font: ctx.font };
   }
@@ -77,24 +90,34 @@ const TextSheet = (() => {
     ctx.fillRect(0, 0, page.width, page.height);
     ctx.fillStyle = Album.captionColors(background).color;
     if (!sheet.text.replace(/[\s\p{Cf}]/gu, "")) return { page, empty: true };
-    if (sheet.text.length > 10000) return { page, overflow: true };
-    const margin = Album.toPixels(7);
-    const width = page.width - 2 * margin, height = page.height - 2 * margin;
-    const paragraphs = sheet.text.replace(/\t/g, "    ").split(/\r\n?|\n|\u2028|\u2029/).map(line => line.match(/ +|[^ ]+/gu) || []);
-    let best = null;
-    let low = sheet.size || 8;
-    let high = sheet.size || (sheet.font === "hand" ? 36 : 28);
-    while (low <= high) {
-      const pt = (low + high) >> 1;
-      const attempt = layout(ctx, sheet, paragraphs, pt, width, height);
-      if (attempt) { best = attempt; low = pt + 1; }
-      else high = pt - 1;
+    if (sheet.text.length > 10000) return { page, overflow: true, limit: true };
+    const paragraphs = sheet.text.trimEnd().replace(/\t/g, "    ").split(/\r\n?|\n|\u2028|\u2029/).map(line => line.match(/ +|[^ ]+/gu) || []);
+    function fit(pt, compact) {
+      const margin = Album.toPixels(compact ? 4 : 7);
+      const width = page.width - 2 * margin, height = page.height - 2 * margin;
+      const result = layout(ctx, sheet, paragraphs, pt, width, height, compact);
+      return result && { ...result, margin, height };
+    }
+    // Existing short sheets keep their original typography and margins.
+    let best = sheet.size ? fit(sheet.size, false) || fit(sheet.size, true) : null;
+    const manualOverflow = !!sheet.size && !best;
+    if (!best) {
+      let low = Album.textSizes[0];
+      let high = Math.min(sheet.size ? sheet.size - 1 : Infinity, sheet.font === "hand" ? 36 : 28);
+      while (low <= high) {
+        const pt = (low + high) >> 1;
+        const attempt = fit(pt, false) || (pt <= 8 && fit(pt, true));
+        if (attempt) { best = attempt; low = pt + 1; }
+        else high = pt - 1;
+      }
     }
     if (!best) return { page, overflow: true };
+    const { margin, height } = best;
     const dy = sheet.valign === "top" ? 0 : sheet.valign === "bottom" ? height - best.bottom : (height - best.bottom) / 2;
     ctx.font = best.font;
     for (const line of best.lines) ctx.fillText(line.text, margin + line.x, margin + dy + line.baseline);
-    return { page, pt: best.pt };
+    // An alternative shown for an oversized manual choice requires confirmation.
+    return manualOverflow ? { page, overflow: true, suggestion: best.pt } : { page, pt: best.pt };
   }
 
   // The thumbnail is only for the film strip. The full JPEG is also the image
@@ -176,20 +199,23 @@ const TextSheet = (() => {
       frame = null;
       if (!dialog.open) return;
       result = paint(canvas, sheet);
-      const { page, pt, empty, overflow } = result;
+      const { page, pt, empty, overflow, suggestion } = result;
       dialog.classList.toggle("is-landscape", page.landscape);
       get("rotate").querySelector("span").textContent = page.widthMM + " × " + page.heightMM + " мм";
       get("rotate").title = page.landscape ? "Повернуть вертикально" : "Повернуть горизонтально";
       get("rotate").setAttribute("aria-label", get("rotate").title + ". Сейчас " + get("rotate").querySelector("span").textContent);
       size.options[0].text = !sheet.size && pt ? "Авто · " + pt + " пт" : "Авто";
-      hint.hidden = !empty;
+      hint.hidden = !empty && (!overflow || !!suggestion);
+      hint.textContent = empty ? "Твой текст" : "Не помещается";
       hint.style.color = Album.captionColors(Album.paperColor(sheet.paper)).color;
       get("clear").hidden = !sheet.text && !cleared;
       get("clear").textContent = cleared ? "Вернуть текст" : "Очистить";
       status.hidden = !overflow;
-      get("fit").hidden = !overflow || !sheet.size || sheet.size === 8;
-      status.querySelector("span").textContent = !overflow ? "" : get("fit").hidden
-        ? "Текст слишком длинный для одного листа. Сократи его." : "Текст не помещается на листе.";
+      get("fit").hidden = !suggestion;
+      status.querySelector("span").textContent = !overflow ? "" : suggestion
+        ? "Весь текст поместится при " + suggestion + " пт."
+        : result.limit ? "На одном листе поддерживается до 10 000 знаков."
+        : "Даже при 6 пт не хватает места. Убери пустые строки или сократи текст.";
       body.setAttribute("aria-invalid", String(!!overflow));
       for (const b of buttons) b.disabled = loading || !pt;
       scalePreview();
@@ -309,7 +335,7 @@ const TextSheet = (() => {
     ready.then(() => { loading = false; if (dialog.open) render(); });
     // The tour shares the renderer, never the unfinished draft or output actions.
     const practice = {
-      open: (snapshot = blank()) => open(null, null, false, snapshot),
+      open: snapshot => open(null, null, false, { ...blank(), ...snapshot }),
       close: () => { if (tutorial) close(); },
       snapshot: () => tutorial ? { ...sheet } : undefined,
       refresh: () => { if (tutorial) render(); },

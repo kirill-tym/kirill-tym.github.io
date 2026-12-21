@@ -24,6 +24,24 @@ const QuickTour = (() => {
   const picked = () => all('#picker-photos [aria-pressed="true"]').sort((a,b) => a.dataset.order - b.dataset.order);
   const slot = () => find('#collage-slots [aria-pressed="true"]')?.dataset.slot;
   const selection = () => picked().length;
+  const sheetButton = () => app.classList.contains("empty") ? get("empty-text") :
+    get(compact.matches && !sideways.matches ? "mobile-text" : "text-open");
+  const sheetTool = () => sideways.matches && !app.classList.contains("empty") ? "layout" : undefined;
+  const sheetPrompt = () => app.classList.contains("empty") ? "Нажми «Напечатать текст»" : "Нажми «Текст»";
+  const journal = [
+    "Одно лето на даче",
+    "На первой фотографии мы стоим на крыльце. У меня в руках связка ключей, у тебя — огромный букет ромашек. Мы только приехали и ещё не знаем, что ключ от дома всё лето будет лежать под синим цветочным горшком.",
+    "На кухне пахло мятой. Пока закипал чайник, мы распахнули окна и услышали, как сосед за забором настраивает старое пианино. К вечеру мы уже знали первые четыре такта его вальса.",
+    "Мы собирались разобрать чемоданы, но заметили, что в саду поспела смородина. Взяли две чашки и пошли за ягодами. Домой вернулись только к ужину. В каждой чашке было ровно по три смородины, а пальцы у обеих стали фиолетовыми.",
+    "Утром ты нашла на чердаке коробку с фотографиями. На обороте каждой бабушка когда-то написала дату. На одной мы узнали свою веранду. Даже занавеска в горошек висела та же самая.",
+    "После обеда пошёл дождь. Мы сели на ступеньки, поставили между нами миску с черешней и стали придумывать подписи к снимкам. Иногда хватало одного слова. А иногда хотелось записать всё до самой последней мелочи.",
+    "Больше всего нам понравился снимок с самодельным воздушным змеем. Мы нашли в сарае две тонкие рейки и старую карту. К вечеру над яблонями летели реки, города и целое море. Правда, совсем недолго. За картой пришлось лезть на крышу.",
+    "Через неделю мы поехали на речку. Дорога вилась через поле, а на узком деревянном мостике пришлось слезть с велосипедов. Я помню, как долго мы стояли там и смотрели на своё отражение в воде.",
+    "На обратном пути у моего велосипеда слетела цепь. Мы испачкали руки, а потом и белые майки. Ты поставила отпечаток ладони у меня на спине. Та майка до сих пор лежит в нижнем ящике комода, вместе с полосатой панамой.",
+    "В августе в саду начали падать яблоки. По утрам я просыпалась от того, как они стучали по жестяной крыше. Мы собирали их в плетёную корзину и пекли пирог. Рецепт я тоже сохраню здесь, на обороте одной из фотографий.",
+    "В последний вечер мы поставили фотоаппарат на стопку книг, завели таймер и побежали к крыльцу. На снимке мы обе смеёмся, а посередине сидит соседский кот. Как он успел попасть в кадр, до сих пор не знаю.",
+    "Эту фотографию я положу в начало альбома. И обязательно подпишу на обороте, где искать ключ."
+  ].join("\n\n");
   // Give every new interactive topic a stable icon and its first release.
   // Older installations receive only topics they have not been offered yet.
   const topicsList = [
@@ -47,10 +65,7 @@ const QuickTour = (() => {
         copy:"В коллаже сохранится этот же шрифт." }
     ]},
     { name:"Текст", title:"Текст без фото", icon:"sheet", since:"3.1.1", steps:[
-      { id:"sheet-open", tool:() => sideways.matches ? "layout" : undefined,
-        target:() => app.classList.contains("empty") ? get("empty-text") :
-          get(compact.matches && !sideways.matches ? "mobile-text" : "text-open"),
-        title:() => app.classList.contains("empty") ? "Нажми «Напечатать текст»" : "Нажми «Текст»",
+      { id:"sheet-open", tool:sheetTool, target:sheetButton, title:sheetPrompt,
         copy:"Теперь можно печатать без фото. Попробуем на примере." },
       { id:"sheet-write", screen:"sheet", target:"#text-body", title:"Нажми на поле",
         copy:"Вставим фразу для примера.", action:el => input(el, "Счастье в мелочах") },
@@ -64,6 +79,14 @@ const QuickTour = (() => {
         title:"Нажми «Текст» в секции", copy:"Впиши фразу и выбери «В коллаж». Для примера возьмём нашу." },
       { id:"sheet-result", screen:"collage", target:'#collage-hitboxes [data-slot="0"]', type:"info",
         title:"Фраза на месте", copy:"Для правки нажми «Изменить текст» в этой секции." }
+    ]},
+    { name:"Запись", title:"Длинный текст", icon:"prose", since:"3.1.2", steps:[
+      { id:"long-open", tool:sheetTool, target:sheetButton, title:sheetPrompt,
+        copy:"Покажем на примере, как уместить длинную запись на одном листе." },
+      { id:"long-fit", screen:"sheet", target:"#text-fit", title:"Нажми «Уместить»",
+        copy:"При 8 пт текст не вошёл. На листе уже виден предложенный размер.", action:press },
+      { id:"long-size", screen:"sheet", target:"#text-size", type:"info", title:"Вся запись на листе",
+        copy:"«Авто» подбирает размер до 6 пт. Можно выбрать 6 или 7 пт вручную." }
     ]},
     { name:"Ещё", title:"QR и Студия", icon:"spark", steps:[
       { id:"message", target:() => compact.matches ? get("mobile-memory") : get("open-memory"), title:"Открой QR-код" },
@@ -128,7 +151,8 @@ const QuickTour = (() => {
   const recap = { id:"result", screen:"proof", target:"#large-preview", type:"info",
     title:"Твой коллаж готов", copy:"В альбоме нажми на кадр, чтобы снова его изменить." };
   const steps = () => {
-    const sequence = chapter.steps.filter(item => !item.mobile || compact.matches);
+    const sequence = chapter.steps.filter(item => (!item.mobile || compact.matches) &&
+      (item.id !== "long-open" || chapter === route[0]));
     if (only && chapter.icon === "layout") sequence.push(recap);
     return sequence;
   };
@@ -185,7 +209,7 @@ const QuickTour = (() => {
     const currentSession = session;
     const keep = step.screen === "picker" ? ["collage","picker"] : step.screen ? [step.screen] : [];
     closeScreens(saved ? [] : keep);
-    if (step.id === "add" || (step.id === "sheet-open" && (saved ? !saved.data : !session.restore))) {
+    if (step.id === "add" || (step.target === sheetButton && (saved ? !saved.data : !session.restore))) {
       session.restore?.();
       session.restore = null;
     } else if (!session.restore) {
@@ -208,6 +232,9 @@ const QuickTour = (() => {
     for (const name of keep) {
       if (screenDialog(name)) continue;
       if (name === "sheet" && saved) textEditor.practice.open(saved.sheet);
+      else if (name === "sheet" && chapter.icon === "prose") {
+        textEditor.practice.open({ text:journal, font:"classic", size:8, align:"left" });
+      }
       else if (name === "collage" && chapter.icon === "sheet") collageEditor.open(0, { tutorial:true });
       else if (name === "collage" && saved) collageEditor.open(saved.section, { tutorial:true });
       else screens[name].show();

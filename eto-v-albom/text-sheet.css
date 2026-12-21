@@ -77,7 +77,7 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 6px;
   margin-top: 6px; font-size: 13px; color: var(--accent-dark);
 }
-#text-fit { text-decoration: underline; text-underline-offset: 3px; }
+#text-fit { padding: 5px 13px; min-height: 36px; border-radius: 18px; color: var(--accent-dark); background: var(--tint); font-weight: 800; }
 .text-pair { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
 .text-pair > div { min-width: 0; position: relative; }
 .text-pair select {

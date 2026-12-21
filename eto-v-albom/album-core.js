@@ -208,7 +208,7 @@ const Album = (() => {
   }
 
   // A text sheet always has its JPEG as a fallback for older versions.
-  const textSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72];
+  const textSizes = [6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72];
   function cleanTextSheet(value) {
     if (typeof value?.text !== "string" || value.text.length > 10000 || !value.text.trim()) return null;
     return {

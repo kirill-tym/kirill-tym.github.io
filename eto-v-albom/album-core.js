@@ -208,13 +208,27 @@ const Album = (() => {
   }
 
   // A text sheet always has its JPEG as a fallback for older versions.
-  const textSizes = [6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72];
+  const textSizes = [3, 4, 4.5, 5, 5.5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72];
+  const textLimits = { min: 1, max: 144, autoMin: 6, marginMax: 40 };
+  const marginSides = ["left", "right", "top", "bottom"];
+  function validTextSize(pt) {
+    return Number.isFinite(pt) && pt >= textLimits.min && pt <= textLimits.max && Number.isInteger(pt * 10);
+  }
+  function cleanMargins(margins) {
+    if (!marginSides.every(side => {
+      const mm = margins?.[side];
+      return Number.isFinite(mm) && mm >= 0 && mm <= textLimits.marginMax && Number.isInteger(mm * 2);
+    })) return null;
+    return Object.fromEntries(marginSides.map(side => [side, margins[side]]));
+  }
   function cleanTextSheet(value) {
     if (typeof value?.text !== "string" || value.text.length > 10000 || !value.text.trim()) return null;
+    const margins = cleanMargins(value.margins);
     return {
       text: value.text.replace(/\r\n?/g, "\n"),
       font: ["hand", "marck", "bad", "classic"].includes(value.font) ? value.font : "sans",
-      size: textSizes.includes(value.size) ? value.size : 0,
+      size: validTextSize(value.size) ? value.size : 0,
+      ...(margins ? { margins } : {}),
       align: ["left", "right"].includes(value.align) ? value.align : "center",
       valign: ["top", "bottom"].includes(value.valign) ? value.valign : "middle",
       orientation: value.orientation === "landscape" ? "landscape" : "portrait",
@@ -1085,6 +1099,6 @@ const Album = (() => {
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
     collageTemplates, collageTemplate, collageSections, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle, cleanSignature, drawInk, cleanAdjust,
     getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, drawPhoto, drawInscription, drawGiftQR, wrappedText, fitImage, toPixels, cropAfterDrag, beginPinch, cropAfterPinch,
-    captionColors, cleanTextSheet, textSizes, dpi: DPI,
+    captionColors, cleanTextSheet, textSizes, textLimits, validTextSize, marginSides, dpi: DPI,
     supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
 })();

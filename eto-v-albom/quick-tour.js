@@ -85,8 +85,18 @@ const QuickTour = (() => {
         copy:"Покажем на примере, как уместить длинную запись на одном листе." },
       { id:"long-fit", screen:"sheet", target:"#text-fit", title:"Нажми «Уместить»",
         copy:"При 8 пт текст не вошёл. На листе уже виден предложенный размер.", action:press },
-      { id:"long-size", screen:"sheet", target:"#text-size", type:"info", title:"Вся запись на листе",
-        copy:"«Авто» подбирает размер до 6 пт. Можно выбрать 6 или 7 пт вручную." }
+      { id:"long-size", screen:"sheet", target:"#text-size-control", type:"info", title:"Вся запись на листе",
+        copy:"«Авто» уменьшает шрифт до 6 пт. Если нужно мельче, «Уместить» предложит размер." }
+    ]},
+    { name:"Поля", title:"Размер шрифта и поля", icon:"insets", since:"3.2.0", steps:[
+      { id:"insets-open", tool:sheetTool, target:sheetButton, title:sheetPrompt,
+        copy:"Попробуем мелкий шрифт и ручные поля на примере." },
+      { id:"insets-size", screen:"sheet", target:"#text-points", title:"Нажми на размер",
+        copy:"Сюда можно вписать своё число. Попробуем 5,5 пт.", action:el => input(el, "5,5") },
+      { id:"insets-toggle", screen:"sheet", target:"#text-margin-toggle", title:"Включи «Поля вручную»",
+        copy:"У каждого края свой отступ в миллиметрах.", action:() => get("text-manual-margins").click() },
+      { id:"insets-slider", screen:"sheet", target:"#text-margin-left-control", type:"range", range:"text-margin-left",
+        title:"Подвигай ползунок", copy:"Пунктир не печатается. Выключи ручные поля, чтобы вернуть «Авто»." }
     ]},
     { name:"Ещё", title:"QR и Студия", icon:"spark", steps:[
       { id:"message", target:() => compact.matches ? get("mobile-memory") : get("open-memory"), title:"Открой QR-код" },
@@ -152,7 +162,7 @@ const QuickTour = (() => {
     title:"Твой коллаж готов", copy:"В альбоме нажми на кадр, чтобы снова его изменить." };
   const steps = () => {
     const sequence = chapter.steps.filter(item => (!item.mobile || compact.matches) &&
-      (item.id !== "long-open" || chapter === route[0]));
+      (!["long-open","insets-open"].includes(item.id) || chapter === route[0]));
     if (only && chapter.icon === "layout") sequence.push(recap);
     return sequence;
   };
@@ -234,6 +244,9 @@ const QuickTour = (() => {
       if (name === "sheet" && saved) textEditor.practice.open(saved.sheet);
       else if (name === "sheet" && chapter.icon === "prose") {
         textEditor.practice.open({ text:journal, font:"classic", size:8, align:"left" });
+      }
+      else if (name === "sheet" && chapter.icon === "insets") {
+        textEditor.practice.open({ text:journal.split("\n\n").slice(0, 5).join("\n\n"), font:"bad", size:8, align:"left" });
       }
       else if (name === "collage" && chapter.icon === "sheet") collageEditor.open(0, { tutorial:true });
       else if (name === "collage" && saved) collageEditor.open(saved.section, { tutorial:true });
@@ -403,14 +416,14 @@ const QuickTour = (() => {
         choices.append(option);
       }
     } else if (step.type === "range") {
-      const source = get("collage-zoom");
+      const source = get(step.range || "collage-zoom");
       const proxy = source.cloneNode();
       proxy.id = "tour-range";
       proxy.value = source.value;
-      proxy.setAttribute("aria-label","Масштаб выбранного кадра");
+      if (!step.range) proxy.setAttribute("aria-label","Масштаб выбранного кадра");
       proxy.oninput = () => {
         input(source, proxy.value);
-        proxy.setAttribute("aria-valuetext", get("collage-zoom-value").value);
+        proxy.setAttribute("aria-valuetext", step.range ? source.getAttribute("aria-valuetext") : get("collage-zoom-value").value);
       };
       controls.push({ el:source, proxy });
     } else if (step.group) {

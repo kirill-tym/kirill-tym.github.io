@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="3.1.2">
+  <meta name="album-version" content="3.2.0">
   <meta name="theme-color" content="#fcf9f1">
   <link rel="canonical" href="https://kirill-tym.github.io/eto-v-albom/public.html">
   <meta name="description" content="Фотоколлажи, календари, мини-фото и открытки для печати. Сохраняй макеты в JPG и PDF прямо в браузере.">
@@ -162,6 +162,7 @@
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M3 17 16 4q2-2 4 0t0 4L7 21l-5 1ZM14 6l4 4M3 17l4 4m4 0h10"/></symbol>
     <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5ZM15 2v5h4M8 16l3-7 3 7m-5-2h4M8 19h8"/></symbol>
     <symbol id="i-prose" viewBox="0 0 24 24"><path d="M4 4h16M4 8h16M4 12h10M4 16h16M4 20h12"/></symbol>
+    <symbol id="i-insets" viewBox="0 0 24 24"><rect x="3" y="2" width="18" height="20" rx="2"/><path d="M7 6h10v12H7z" stroke-dasharray="2 3"/></symbol>
     <symbol id="i-attention" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 3.5v.2"/></symbol>
   </svg>
   <header class="topbar">
@@ -376,6 +377,7 @@
         <button class="text-button" type="button" id="text-jpg" aria-label="Скачать JPG" disabled><svg aria-hidden="true"><use href="#i-download"/></svg>JPG</button>
         <button class="text-button" type="button" id="text-pdf" aria-label="Скачать PDF" disabled><svg aria-hidden="true"><use href="#i-download"/></svg>PDF</button>
       </div>
+      <button type="button" class="text-button" id="text-done">Готово</button>
       <button type="button" class="icon-button" id="text-close" aria-label="Закрыть редактор текста"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="text-workbench">
@@ -390,6 +392,7 @@
             <canvas id="text-preview" hidden></canvas>
             <canvas id="text-display" role="img" aria-label="Предпросмотр текста на бумаге"></canvas>
             <span class="tape" aria-hidden="true"></span>
+            <span id="text-guides" aria-hidden="true" hidden></span>
             <span id="text-hint" aria-hidden="true">Твой текст</span>
           </div>
         </div>
@@ -401,14 +404,9 @@
               <label for="text-body" class="field-label">Текст</label>
               <div class="text-entry-tools">
                 <button type="button" class="text-button" id="text-clear" hidden>Очистить</button>
-                <button type="button" class="text-button" id="text-done">Готово</button>
               </div>
             </div>
             <textarea id="text-body" rows="4" placeholder="Напиши или вставь текст…" aria-describedby="text-status"></textarea>
-            <div id="text-status" role="status" hidden>
-              <span></span>
-              <button type="button" class="text-button" id="text-fit" hidden>Уместить</button>
-            </div>
           </div>
           <div class="text-pair">
             <div>
@@ -421,9 +419,30 @@
                 <option value="bad">Дневник</option>
               </select>
             </div>
-            <div>
-              <label for="text-size" class="field-label">Размер</label>
-              <select id="text-size"><option value="0">Авто</option></select>
+            <div class="text-size-field">
+              <div class="text-size-label">
+                <label for="text-points" class="field-label">Размер, пт</label>
+                <button type="button" class="text-button" id="text-auto" aria-label="Подобрать размер автоматически" hidden>Авто</button>
+              </div>
+              <div id="text-size-control">
+                <input id="text-points" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off"
+                  spellcheck="false" placeholder="Авто" aria-describedby="text-status">
+                <span class="text-presets">
+                  <select id="text-size" aria-label="Выбрать размер шрифта из списка"><option value="0">Авто</option></select>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="text-margins">
+            <label id="text-margin-toggle" for="text-manual-margins">
+              <svg aria-hidden="true"><use href="#i-insets"/></svg>
+              <span>Поля вручную</span>
+              <span id="text-margin-summary" aria-hidden="true"></span>
+              <input type="checkbox" role="switch" class="switch" id="text-manual-margins" aria-controls="text-margin-fields">
+            </label>
+            <div id="text-margin-fields" role="group" aria-label="Поля листа в миллиметрах" hidden>
+              <div id="text-margin-sliders"></div>
+              <p id="text-margin-note">Пунктир не печатается.</p>
             </div>
           </div>
           <div class="text-pair text-position">
@@ -451,6 +470,10 @@
             <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
             <label class="custom-color" title="Свой цвет бумаги"><input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет бумаги"><svg><use href="#i-plus"/></svg></label>
           </div>
+        </div>
+        <div id="text-status" role="status" hidden>
+          <span></span>
+          <button type="button" class="text-button" id="text-fit" hidden>Уместить</button>
         </div>
         <div class="text-actions">
           <button type="button" class="button primary" id="text-print" aria-haspopup="dialog" disabled><svg><use href="#i-print"/></svg>Печатать</button>

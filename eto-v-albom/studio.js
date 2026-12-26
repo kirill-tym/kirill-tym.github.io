@@ -49,11 +49,18 @@ const Studio = (() => {
   function merge(input, empty = false) {
     if (!input) return;
     const next = normalize(input, personal());
+    let changed = false;
     for (const field of ["albums","projects"]) {
       const known = new Set(library[field].map(x => x.id));
-      library[field].push(...next[field].filter(x => !known.has(x.id)));
+      const additions = next[field].filter(x => !known.has(x.id));
+      if (additions.length) changed = true;
+      library[field].push(...additions);
     }
-    if (empty && next.stock !== null) library.stock = next.stock;
+    if (empty && next.stock !== null && library.stock !== next.stock) {
+      library.stock = next.stock;
+      changed = true;
+    }
+    if (!changed) return;
     save();
     showStock();
   }
@@ -141,7 +148,8 @@ const Studio = (() => {
   const note = text => textElement("p", text, "form-note");
   function showCard(card) {
     if (!card) return;
-    for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+    WorkModes.photoEditor();
+    for (const dialog of document.querySelectorAll("dialog[open]:not(.sheet-mode)")) dialog.close();
     setTool(null);
     state.examples = !!card.demo && hasPhotos();
     state.filter = card.printed ? "printed" : "pending";
@@ -166,11 +174,11 @@ const Studio = (() => {
   // Choose in tap order, across search results and collections. The working
   // selection stays separate from the document until the user accepts it.
   function choose({ title = "Выбрать фото", cards = catalog(), initial = [], limit = Infinity,
-    min = 1, accept, compact = false, allowAlbums = true, upload = false }) {
+    min = 1, accept, compact = false, allowAlbums = true, upload = false, onUpload = personal }) {
     const d = panel("studio-picker", title, "Нажимай в том порядке, в котором нужны кадры.", "studio-wide pick-panel");
     const selected = new Set(identify(initial, cards).map(c => c.id).slice(0, limit));
     const search = input("", "search", 100);
-    search.placeholder = "Имя, подпись или дата";
+    search.placeholder = "Текст, имя, подпись или дата";
     search.setAttribute("aria-label", "Поиск снимков");
     const groups = [["all", "Все фото"], ["favorite", "Избранное"]];
     if (allowAlbums) for (const a of library.albums) groups.push([a.id, a.name]);
@@ -213,7 +221,7 @@ const Studio = (() => {
         withBusy(add, async () => {
           const extra = await importImages(batch);
           if (!extra.length || !d.open) return;
-          cards = personal();
+          cards = onUpload(extra);
           if (limit===1 || ![...selected].some(id => cards.some(c => c.id === id))) selected.clear();
           for (const c of extra) if (selected.size < limit) selected.add(c.id);
           filter.value = "all";
@@ -266,10 +274,15 @@ const Studio = (() => {
     love.querySelector("span").textContent = card?.favorite ? "Убрать из избранного" : "В избранное";
     love.setAttribute("aria-pressed", String(!!card?.favorite));
     byId("photo-classify").hidden = custom || !card || card.demo;
+    byId("photo-journal").hidden = custom || !card || card.demo;
+    byId("photo-journal").onclick = () => {
+      byId("actions-dialog").close();
+      Journal.open({ cards:[card] });
+    };
     byId("save-applied").hidden = !custom;
     love.onclick = () => {
       card.favorite = !card.favorite;
-      saveCard(card);
+      saveCard(card, { favorite: card.favorite });
       byId("actions-dialog").close();
       renderGallery();
       notice(card.favorite ? "Снимок в избранном." : "Снимок убран из избранного.");
@@ -293,31 +306,45 @@ const Studio = (() => {
   }
 
   async function toTrash(cards) {
+    if (!cards.length) return;
+    const db = state.db;
+    const pack = state.binaryStorage || appleMedia;
     flushEdits();
     await cardWrites;
-    const moved = cards.map(card => ({ ...card, trashedAt: Date.now() }));
-    const records = state.binaryStorage ? await Promise.all(moved.map(Album.packMedia)) : moved;
-    if (state.db) await Album.writeStores(state.db, ["cards","settings"], tx => {
-      for (const record of records) {
-        tx.objectStore("settings").put(record, "bin:" + record.id);
-        tx.objectStore("cards").delete(record.id);
-      }
-    });
-    state.trash.unshift(...moved);
+    const stamp = { trashedAt: Date.now(), trashRevision: Album.newId() };
+    const moved = db ? [] : cards.map(card => ({ ...card, ...stamp }));
+    if (db) await writeCardRows(db, cards.map(card => card.id), (tx, current, index) => {
+      if (!current) throw new CardConflict("Кадр уже удалён в другой вкладке. Обнови страницу.");
+      // Move the current record, including any newer audio or edits. Never
+      // overwrite a different item already in the bin under the same id.
+      const record = { ...current, ...stamp };
+      tx.objectStore("settings").add(record, "bin:" + record.id);
+      tx.objectStore("cards").delete(record.id);
+      moved[index] = record;
+    }, { pack });
+    state.trash.unshift(...moved.map(Album.unpackMedia));
   }
   async function moveBack(cards, erase = false) {
-    const restored = cards.map(({ trashedAt, ...card }) => card);
-    const records = !erase && state.binaryStorage ? await Promise.all(restored.map(Album.packMedia)) : restored;
-    if (state.db) await Album.writeStores(state.db, ["cards","settings"], tx => {
-      for (const record of records) {
-        if (!erase) tx.objectStore("cards").add(record);
-        tx.objectStore("settings").delete("bin:" + record.id);
+    if (!cards.length) return;
+    const restore = ({ trashedAt, trashRevision, ...card }) => card;
+    const restored = state.db ? [] : cards.map(restore);
+    if (state.db) await writeCardRows(state.db, cards.map(card => card.id), (tx, current, index) => {
+      const previous = cards[index];
+      // Older bins have only a timestamp. A new revision also distinguishes
+      // a card restored and trashed again while this tab was inactive.
+      if (!current || current.trashedAt !== previous.trashedAt || current.trashRevision !== previous.trashRevision) {
+        throw new CardConflict("Корзина изменилась в другой вкладке. Обнови страницу и проверь выбор.");
       }
-    });
+      if (!erase) {
+        restored[index] = restore(current);
+        tx.objectStore("cards").add(restored[index]);
+      }
+      tx.objectStore("settings").delete("bin:" + current.id);
+    }, { bin: true, pack: !erase && (state.binaryStorage || appleMedia) });
     const ids = new Set(cards.map(c => c.id));
     state.trash = state.trash.filter(c => !ids.has(c.id));
     if (!erase) {
-      state.cards.push(...restored);
+      state.cards.push(...restored.map(Album.unpackMedia));
       sortCards();
       state.examples = false;
       state.selected = restored[0].id;
@@ -332,6 +359,7 @@ const Studio = (() => {
         imageCache.delete(id);
       }
       library = normalize(library, [...state.cards,...state.trash]);
+      if (!textEditor.drafts.removeCards([...ids])) notice("Не удалось удалить локальный черновик текста.");
       save();
     }
     refresh();
@@ -419,6 +447,7 @@ const Studio = (() => {
       body.replaceChildren(tools);
       if (cards.length) {
         if (typeof PrintStudio !== "undefined") tools.append(button("На листы", () => PrintStudio.open("series", cards), "button compact secondary","print"));
+        tools.append(button("В дневник", () => Journal.open({ cards, bookTitle:album.name }), "button compact secondary","journal"));
         body.append(grid(cards));
       } else body.append(note("Нажми «Изменить», чтобы добавить снимки."));
       if (typeof SharedBook !== "undefined" && (cards.length || album.link)) SharedBook.controls(body, album, cards);
@@ -475,26 +504,92 @@ const Studio = (() => {
     name.focus();
     name.select();
   }
+  function openProject(project, first) {
+    const key = first.demo ? "samples" : "photos";
+    const draft = state.drafts[key];
+    function enter(resume = false) {
+      WorkModes.photoEditor();
+      for (const d of document.querySelectorAll("dialog[open]:not(.sheet-mode)")) d.close();
+      setTool(null);
+      if (!resume || draftKey() !== key) {
+        state.examples = !!first.demo && hasPhotos();
+        state.filter = first.printed ? "printed" : "pending";
+        state.selected = first.id;
+        if (!resume) state.settings = { ...state.settings, layout: "custom",
+          paper: project.paper, collage: Album.normalizeCollage(project.collage) };
+        saveSettings();
+        refresh();
+      }
+      collageEditor.open(null, { exactProject: !resume });
+    }
+    if (!draft?.slots?.some(s => s.cardId)) return enter();
+    // A manual save may have already copied this draft under another name.
+    const collage = Album.normalizeCollage(draft);
+    const paper = Album.paperChoice(draft.paper);
+    const content = JSON.stringify(collage);
+    const same = (layout, color) => layout && Album.paperChoice(color) === paper &&
+      JSON.stringify(Album.normalizeCollage(layout)) === content;
+    if (library.projects.some(p => same(p.collage, p.paper))) return enter();
+
+    const d = panel("project-draft-conflict", "Есть черновик коллажа",
+      "Продолжи его или сохрани отдельно в «Проектах» и открой «" + project.name + "».", "narrow");
+    const resume = button("К черновику", () => enter(true));
+    resume.id = "resume-collage-draft";
+    const keep = button("Сохранить и открыть", () => withBusy(keep, async () => {
+      d.inert = true;
+      try {
+        if (!state.db) throw new Error();
+        const [revision, drafts] = await Promise.all([
+          Album.readStore(state.db, "settings", "revision"),
+          Album.readStore(state.db, "settings", "collageDrafts")
+        ]);
+        const base = "Черновик · " + Album.formatDate(Album.localDate());
+        const names = new Set(library.projects.map(p => p.name));
+        let name = base;
+        for (let i = 2; names.has(name); i++) name = base + " (" + i + ")";
+        const copy = { id: Album.newId(), name, collage, paper };
+        const next = { ...library, projects: [copy, ...library.projects] };
+        const remaining = { ...drafts };
+        delete remaining[key];
+        // Both writes must commit before the editor can replace the draft on
+        // its first change or clear it on Apply. Keep the other collection intact.
+        await Album.writeStores(state.db, ["settings"], (tx, saved) => {
+          const cards = [...state.cards, ...state.trash];
+          if (!same(drafts?.[key], drafts?.[key]?.paper) ||
+              JSON.stringify(normalize(saved, cards)) !== JSON.stringify(normalize(library, cards))) throw new Error();
+          const store = tx.objectStore("settings");
+          store.put({ ...saved, projects: [copy, ...safeList(saved?.projects)] }, "library");
+          store.put(remaining, "collageDrafts");
+        }, { readSetting: "library", expected: revision });
+        library = next;
+        delete state.drafts[key];
+      } catch (error) {
+        notice(error?.name === "QuotaExceededError" ? "Не хватило места. Черновик остался в редакторе."
+          : "Не удалось сохранить проект. Вернись к черновику и проверь, не открыт ли альбом в другой вкладке.");
+        return;
+      } finally { d.inert = false; }
+      if (d.open) {
+        enter();
+        notice("Черновик сохранён в «Студия → Проекты».");
+      }
+    }), "button primary");
+    keep.id = "keep-collage-draft";
+    d.addEventListener("cancel", event => { if (d.inert) event.preventDefault(); });
+    d.append(row(resume, keep));
+    resume.focus({ preventScroll:true });
+  }
   function projects(parent) {
     parent.replaceChildren();
     if (!library.projects.length) parent.append(blank("Здесь будут твои коллажи", "В редакторе коллажа нажми на значок сохранения рядом с кнопкой увеличения.", "saved"));
     for (const project of library.projects) {
-      const { collage, name, paper } = project;
+      const { collage, name } = project;
       const ids = collage.slots.map(s => s.cardId).filter(Boolean);
       const cards = identify(ids);
       const first = cards[0];
       const missing = ids.length - cards.length;
       const b = button("", () => {
         if (missing || !first) { notice("Сначала восстанови недостающие снимки из корзины."); return; }
-        for (const d of document.querySelectorAll("dialog[open]")) d.close();
-        setTool(null);
-        state.examples = !!first.demo && hasPhotos();
-        state.filter = first.printed ? "printed" : "pending";
-        state.selected = first.id;
-        state.settings = { ...state.settings, layout: "custom", paper, collage: Album.normalizeCollage(collage) };
-        saveSettings();
-        refresh();
-        collageEditor.open(null, { exactProject:true });
+        openProject(project, first);
       }, "project-card");
       const thumbs = textElement("span", "", "project-thumbs");
       for (const c of cards.slice(0, 3)) thumbs.append(thumbElement(c));
@@ -716,7 +811,8 @@ const Studio = (() => {
   function tour() {
     const d=panel("studio-tour", "Знакомство со Студией", "Всё начинается со звёздочек вверху экрана.", "narrow");
     const topics=[
-      ["type","Как напечатать текст без фото","Открой «Текст» и вставь запись. В «Размер» можно вписать число, например 5,5. Если текст не входит, нажми «Уместить». Включи «Поля вручную», чтобы настроить каждый край. Пунктир не печатается. Нажми на лист для проверки. Сохрани его в альбом для правок или нажми «Печатать». В коллаже кнопка «Текст» есть в каждой секции."],
+      ["journal","Как собрать книгу","Открой «Дневник» вверху. Напиши историю или выбери «Из альбома». Нажми «В книгу», расставь записи, подбери оформление и скачай PDF. Кнопка «Сохранить» оставит макет в «Книгах». В «Тексте» можно сразу разложить длинную запись по страницам."],
+      ["type","Как напечатать текст без фото","Нажми на название режима вверху. Для быстрой печати выбери «Лёгкий текст». В «Сложном тексте» можно выделить слова, примерить стили, настроить поля, интервалы и абзацы. Кнопка с четырьмя уголками рядом с черновиками открывает большое поле с поиском и заменой. В «Размер» можно вписать число, например 5,5. Если текст не входит, нажми «Уместить» или «В книгу». Пунктир полей не печатается."],
       ["paper","Что напечатать","Выбери фотополоски, Polaroid, мини-фото, открытку или пару «Тогда и сейчас». В календаре можно сделать один месяц или целый год. Для большой подборки открой «Серия коллажей» и выбери число кадров на листе."],
       ["tune","Как проверить обрезку","Открой отдельное фото и нажми на ползунки над снимком. Затемнённые края останутся за кадром. Внутренний пунктир показывает запас 2 мм. Здесь же можно поправить цвета, сохранить лица в кадре и сравнить результат с исходником."],
       ["pen","Как подписать от руки","В Студии под макетами выбери «Свой почерк» и напиши пару слов пальцем или мышью. Чтобы снова показать текст, убери рукописную подпись с фото."],
@@ -741,6 +837,7 @@ const Studio = (() => {
     },"button primary","spark"));
   }
   function home() {
+    WorkModes.photoEditor();
     const d = panel("studio-home", "Студия", "", "studio-wide");
     const help=button("Как пользоваться",tour,"text-button","info");
     help.id="studio-guide";

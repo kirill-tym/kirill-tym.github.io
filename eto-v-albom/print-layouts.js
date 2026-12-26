@@ -86,7 +86,7 @@ const PrintLayouts = (() => {
     return groups.map((list,index) => {
       let layout;
       if (series) {
-        const slots = list.map(c => ({ cardId:c.id, fit:o.fit, showCaption:o.captions, showDate:o.dates }));
+        const slots = list.map(c => ({ cardId:c.id, fit:c.textSheet ? "contain" : o.fit, showCaption:o.captions, showDate:o.dates }));
         const draft = {slots,framed:true,lettering:true,orientation:"portrait"};
         const plan = Album.suggestCollage(draft,list);
         layout = { ...draft,template:plan.template,orientation:plan.orientation,slots:plan.order.map(i => slots[i]) };
@@ -100,6 +100,7 @@ const PrintLayouts = (() => {
   function applyEdits(page,o) {
     return page.list.map((c,i) => c && ({
       ...c, fit:o.fit, ...o.edits.get(page.index+"."+i),
+      ...(c.textSheet ? {fit:"contain",zoom:1,cropX:0,cropY:0} : {}),
       ...(!o.qr ? {giftLink:"",audioLink:"",giftChanged:false} : {})
     }));
   }
@@ -237,7 +238,7 @@ const PrintLayouts = (() => {
       const c=cards[i];
       const result={...box,photo:null,clipped:false};
       if (c && images[i]) {
-        result.photo=Album.drawPhoto(ctx,images[i],c,box,paper);
+        result.photo=Album.drawPhoto(ctx,images[i],c,box,paper,o.qr);
         if (o.qr) Album.drawGiftQR(ctx,c,box);
       }
       placements[i]=result;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="album-version" content="3.2.0">
+  <meta name="album-version" content="3.3.0">
   <meta name="theme-color" content="#fcf9f1">
   <link rel="canonical" href="https://kirill-tym.github.io/eto-v-albom/public.html">
   <meta name="description" content="Фотоколлажи, календари, мини-фото и открытки для печати. Сохраняй макеты в JPG и PDF прямо в браузере.">
@@ -24,6 +24,11 @@
   <link rel="stylesheet" href="stories.css" media="screen">
   <link rel="stylesheet" href="quick-tour.css" media="screen">
   <link rel="stylesheet" href="text-sheet.css" media="screen">
+  <link rel="stylesheet" href="journal.css" media="screen">
+  <link rel="stylesheet" href="work-modes.css" media="screen">
+  <link rel="stylesheet" href="easy-photo.css" media="screen">
+  <link rel="stylesheet" href="text-format.css" media="screen">
+  <link rel="stylesheet" href="text-writing.css" media="screen">
   <script src="themes.js"></script>
   <script defer src="qrcode.js"></script>
   <script defer src="album-core.js"></script>
@@ -40,7 +45,18 @@
   <script defer src="stories.js"></script>
   <script defer src="drive-vault.js"></script>
   <script defer src="quick-tour.js"></script>
+  <script defer src="text-drafts.js"></script>
+  <script defer src="rich-layout.js"></script>
+  <script defer src="text-format.js"></script>
+  <script defer src="text-writing.js"></script>
   <script defer src="text-sheet.js"></script>
+  <script defer src="journal-data.js"></script>
+  <script defer src="journal-share.js"></script>
+  <script defer src="journal-layout.js"></script>
+  <script defer src="journal-book.js"></script>
+  <script defer src="journal.js"></script>
+  <script defer src="easy-photo.js"></script>
+  <script defer src="work-modes.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body class="editor-page">
@@ -163,12 +179,25 @@
     <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5ZM15 2v5h4M8 16l3-7 3 7m-5-2h4M8 19h8"/></symbol>
     <symbol id="i-prose" viewBox="0 0 24 24"><path d="M4 4h16M4 8h16M4 12h10M4 16h16M4 20h12"/></symbol>
     <symbol id="i-insets" viewBox="0 0 24 24"><rect x="3" y="2" width="18" height="20" rx="2"/><path d="M7 6h10v12H7z" stroke-dasharray="2 3"/></symbol>
+    <symbol id="i-journal" viewBox="0 0 24 24"><path d="M12 6C9 4 5 3.5 2 4v15c4-.5 7 0 10 2 3-2 6-2.5 10-2V4c-3-.5-7 0-10 2ZM12 6v15m4-17v7l1.6-1.5L19 11V4"/></symbol>
+    <symbol id="i-novel" viewBox="0 0 24 24"><path d="M4 18V5a3 3 0 0 1 3-3h13v14H7a2.5 2.5 0 1 0 0 5h13M18 16v5M8 7h8M8 10h5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
     <symbol id="i-attention" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 3.5v.2"/></symbol>
+    <symbol id="i-modes" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="7.25" height="7.25" rx="2"/><rect x="13.75" y="3" width="7.25" height="7.25" rx="2"/>
+      <rect x="3" y="13.75" width="7.25" height="7.25" rx="2"/><rect x="13.75" y="13.75" width="7.25" height="7.25" rx="2"/>
+    </symbol>
   </svg>
   <header class="topbar">
     <div class="top-inner">
       <h1 class="brand"><img src="brand.svg" alt="" width="43" height="43">это в альбом<svg class="brand-heart" aria-hidden="true"><use href="#i-heart"/></svg></h1>
+      <button type="button" class="mode-switch" id="open-modes" aria-haspopup="dialog" aria-controls="mode-picker" title="Сменить режим" disabled>
+        <svg aria-hidden="true"><use href="#i-modes"/></svg><span>Сложное фото</span><svg aria-hidden="true"><use href="#i-down"/></svg>
+      </button>
       <div class="top-actions">
+        <button type="button" class="text-button" id="text-docs" title="Тексты и файлы" aria-label="Тексты и файлы" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#i-sheet"/></svg><span>Мои тексты</span></button>
+        <button type="button" class="text-button" id="open-journal" aria-label="Дневник" title="Дневник и книги" aria-haspopup="dialog" disabled><svg><use href="#i-journal"/></svg><span>Дневник</span></button>
         <button type="button" class="text-button" id="open-studio" aria-label="Студия" title="Студия" aria-haspopup="dialog" disabled><svg><use href="#i-spark"/></svg><span>Студия</span></button>
         <button type="button" class="text-button my-album" id="open-album" aria-label="Мой альбом" aria-haspopup="dialog"><svg><use href="#i-album"/></svg><span>Мой альбом</span></button>
         <button type="button" class="icon-button" id="open-tour" aria-label="Пройти обучение" title="Пройти обучение" aria-haspopup="dialog" aria-controls="quick-tour" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.35 9.4a2.68 2.68 0 0 1 5.32.24c0 2.26-2.67 2.32-2.67 4.12"/><circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -329,6 +358,37 @@
       </section>
     </div>
   </main>
+  <section id="easy-photo" aria-label="Лёгкое фото" hidden></section>
+  <dialog class="dialog mode-picker" id="mode-picker" aria-labelledby="mode-title">
+    <div class="dialog-head">
+      <div><h2 id="mode-title">Режим работы</h2></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть выбор режима"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="mode-options" role="group" aria-label="Выбери подходящий режим">
+      <button type="button" data-mode-choice="photo-easy" id="choose-photo-easy" aria-pressed="false">
+        <svg class="mode-art" aria-hidden="true"><use href="#a-full"/></svg>
+        <strong>Лёгкое фото</strong>
+        <small>Выбрать кадр и сразу напечатать</small>
+      </button>
+      <button type="button" data-mode-choice="photo-pro" id="choose-photo-pro" aria-pressed="true">
+        <svg class="mode-art" aria-hidden="true"><use href="#a-collage"/></svg>
+        <strong>Сложное фото</strong>
+        <small>Коллажи, подписи, ретушь и QR</small>
+      </button>
+      <button type="button" data-mode-choice="text-easy" id="choose-text-easy" aria-pressed="false">
+        <svg class="mode-art" aria-hidden="true"><use href="#a-text"/></svg>
+        <strong>Лёгкий текст</strong>
+        <small>Написать, выбрать шрифт и печатать</small>
+      </button>
+      <button type="button" data-mode-choice="text-pro" id="choose-text-pro" aria-pressed="false">
+        <svg class="mode-art" aria-hidden="true"><use href="#a-pencil"/></svg>
+        <strong>Сложный текст</strong>
+        <small>Заголовки, выделение, интервалы и поля</small>
+      </button>
+    </div>
+    <button id="mode-photo-switch" class="text-button" type="button" hidden><svg aria-hidden="true"><use href="#i-swap"/></svg><span></span></button>
+    <p class="mode-note">В следующий раз откроется выбранный режим.</p>
+  </dialog>
 
   <dialog id="album-dialog" class="dialog album-dialog" aria-labelledby="album-title">
     <div class="dialog-head">
@@ -339,7 +399,7 @@
       <button id="tab-pending" type="button" aria-pressed="true">К печати <span id="pending-count">0</span></button>
       <button id="tab-printed" type="button" aria-pressed="false">Напечатано <span id="printed-count">0</span></button>
     </div>
-    <input type="search" id="album-query" aria-label="Поиск в альбоме по подписи, имени файла или дате" placeholder="Подпись, имя файла или дата" autocomplete="off" hidden>
+    <input type="search" id="album-query" aria-label="Поиск в альбоме по тексту, подписи, имени файла или дате" placeholder="Текст, подпись, имя файла или дата" autocomplete="off" hidden>
     <div class="album-shortcuts">
       <button type="button" class="text-button" id="open-collections"><svg><use href="#i-album"/></svg>Подборки</button>
       <button type="button" class="text-button" id="open-hearts"><svg><use href="#i-heart"/></svg>Избранное</button>
@@ -374,6 +434,7 @@
     <div class="dialog-head">
       <h2 id="text-title"><svg class="miniature" aria-hidden="true"><use href="#a-text"/></svg><span>Пустой лист</span></h2>
       <div class="text-exports">
+        <button class="text-button" type="button" id="text-advanced" aria-pressed="false" title="Расширенное форматирование" aria-label="Расширенное форматирование"><svg aria-hidden="true"><use href="#i-type"/></svg><span>Формат</span></button>
         <button class="text-button" type="button" id="text-jpg" aria-label="Скачать JPG" disabled><svg aria-hidden="true"><use href="#i-download"/></svg>JPG</button>
         <button class="text-button" type="button" id="text-pdf" aria-label="Скачать PDF" disabled><svg aria-hidden="true"><use href="#i-download"/></svg>PDF</button>
       </div>
@@ -403,14 +464,34 @@
             <div class="field-header">
               <label for="text-body" class="field-label">Текст</label>
               <div class="text-entry-tools">
+                <button type="button" class="text-button" id="tw-open" aria-label="Писать на весь экран" title="Писать на весь экран"><svg aria-hidden="true"><use href="#i-full"/></svg></button>
                 <button type="button" class="text-button" id="text-clear" hidden>Очистить</button>
               </div>
+            </div>
+            <div id="tw-bar">
+              <span id="tw-count"></span>
+              <button type="button" id="tw-search" aria-label="Найти и заменить" aria-expanded="false" aria-controls="tw-find" aria-keyshortcuts="Control+F Meta+F" title="Найти и заменить"><svg aria-hidden="true"><use href="#i-search"/></svg><span>Найти и заменить</span></button>
+              <button type="button" id="tw-close"><svg aria-hidden="true"><use href="#i-check"/></svg>К листу</button>
+            </div>
+            <div id="tw-find" role="search" aria-label="Поиск по тексту" hidden>
+              <div>
+                <label><input type="text" id="tw-query" aria-label="Что найти" placeholder="Найти" maxlength="240" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><span id="tw-match" role="status"></span></label>
+                <button type="button" id="tw-prev" aria-label="Предыдущее совпадение" title="Назад" disabled><svg aria-hidden="true"><use href="#i-down"/></svg></button>
+                <button type="button" id="tw-next" aria-label="Следующее совпадение" title="Вперёд" disabled><svg aria-hidden="true"><use href="#i-down"/></svg></button>
+              </div>
+              <div>
+                <input type="text" id="tw-replace" aria-label="Чем заменить" placeholder="Заменить на" maxlength="2000" autocomplete="off" autocapitalize="off" enterkeyhint="done">
+                <button type="button" id="tw-change" disabled>Заменить</button>
+                <button type="button" id="tw-all" aria-label="Заменить все совпадения" title="Заменить все совпадения" disabled>Все</button>
+              </div>
+              <p id="tw-context" role="status"></p>
             </div>
             <textarea id="text-body" rows="4" placeholder="Напиши или вставь текст…" aria-describedby="text-status"></textarea>
           </div>
           <div class="text-pair">
             <div>
               <label for="text-font" class="field-label">Шрифт</label>
+              <button type="button" id="text-styles" class="text-button" aria-haspopup="dialog" title="Примерить стиль листа"><svg aria-hidden="true"><use href="#i-spark"/></svg>Стили</button>
               <select id="text-font">
                 <option value="sans">Печатный</option>
                 <option value="classic">Классический</option>
@@ -470,10 +551,12 @@
             <button class="swatch rose" type="button" data-paper="rose" aria-pressed="false" title="Розовый" aria-label="Розовый фон"></button>
             <label class="custom-color" title="Свой цвет бумаги"><input class="swatch custom-swatch" type="color" value="#fff4e3" aria-label="Свой цвет бумаги"><svg><use href="#i-plus"/></svg></label>
           </div>
+          <button type="button" id="text-to-book" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-journal"/></svg><span>Оформить как книгу<small>Перенести текст на страницы в стиле книги</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         </div>
         <div id="text-status" role="status" hidden>
           <span></span>
           <button type="button" class="text-button" id="text-fit" hidden>Уместить</button>
+          <button type="button" class="text-button" id="text-book-shortcut" aria-haspopup="dialog" hidden>В книгу</button>
         </div>
         <div class="text-actions">
           <button type="button" class="button primary" id="text-print" aria-haspopup="dialog" disabled><svg><use href="#i-print"/></svg>Печатать</button>
@@ -615,7 +698,7 @@
       <div><h2 id="picker-title">Фото для коллажа</h2><p>Выбери до девяти снимков. Новые фото сохранятся в альбоме.</p></div>
       <button type="button" class="icon-button" data-close aria-label="Закрыть выбор фото"><svg><use href="#i-close"/></svg></button>
     </div>
-    <input type="search" id="picker-query" aria-label="Поиск снимков по подписи, имени файла или дате" placeholder="Подпись, имя файла или дата" autocomplete="off" hidden>
+    <input type="search" id="picker-query" aria-label="Поиск снимков по тексту, подписи, имени файла или дате" placeholder="Текст, подпись, имя файла или дата" autocomplete="off" hidden>
     <div class="picker-toolbar">
       <span id="picker-count" role="status"></span>
       <button type="button" class="text-button" id="picker-clear">Снять выбор</button>
@@ -751,6 +834,7 @@
       <button type="button" class="menu-item" id="save-applied"><svg><use href="#i-saved"/></svg>Сохранить проект</button>
       <button type="button" class="menu-item" id="photo-love"><svg><use href="#i-heart"/></svg><span>В избранное</span></button>
       <button type="button" class="menu-item" id="photo-classify"><svg><use href="#i-album"/></svg>Добавить в альбом</button>
+      <button type="button" class="menu-item" id="photo-journal"><svg><use href="#i-journal"/></svg>Создать запись в дневнике</button>
       <button class="menu-item" id="action-qr" type="button"><svg><use href="#i-qr"/></svg>Послание по QR-коду</button>
       <button class="menu-item danger" type="button" id="remove-photo"><svg><use href="#i-trash"/></svg>Удалить снимок</button>
       <div id="delete-confirm" hidden>
@@ -778,8 +862,8 @@
     <div class="storage"><svg><use href="#i-lock"/></svg><p id="local-status">Альбом хранится в этом браузере. Перед очисткой данных или сменой телефона сохрани копию.</p></div>
     <div class="menu-actions">
       <button class="menu-item" type="button" id="paper-inventory"><svg><use href="#i-paper"/></svg><span>Запас фотобумаги</span></button>
-      <button class="menu-item" type="button" id="cloud-library" aria-haspopup="dialog"><svg><use href="#i-lock"/></svg><span>Google Диск<small>Синхронизация и история копий</small></span></button>
-      <button class="menu-item" type="button" id="export-backup"><svg><use href="#i-download"/></svg>Сохранить копию альбома</button>
+      <button class="menu-item" type="button" id="cloud-library" aria-haspopup="dialog"><svg><use href="#i-lock"/></svg><span>Google Диск<small>Синхронизация альбома без дневника</small></span></button>
+      <button class="menu-item" type="button" id="export-backup"><svg><use href="#i-download"/></svg><span>Сохранить копию альбома<small>С дневником и книгами · файл без пароля</small></span></button>
       <button class="menu-item" type="button" id="import-backup"><svg><use href="#i-plus"/></svg>Импортировать альбом или карточку</button>
       <button class="menu-item" id="open-settings" type="button" aria-expanded="false" aria-controls="drag-panel"><svg><use href="#i-layout"/></svg>Перетаскивание в коллаже<svg class="dropdown"><use href="#i-down"/></svg></button>
       <div id="drag-panel" hidden>

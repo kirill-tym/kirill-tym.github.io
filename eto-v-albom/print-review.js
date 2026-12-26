@@ -23,6 +23,13 @@ const PrintReview = (() => {
     const stale = matches((_, card) => card?.giftLink && card.giftChanged);
     // An advisory threshold. Never block an export of an intentionally soft photo.
     const soft = matches(section => section.photo?.ppi < 180);
+    const smallText = matches((section, card) => {
+      const ppi = section.photo?.ppi;
+      if (!card?.textSheet || !ppi || ppi <= Album.dpi) return false;
+      const scale = Album.dpi / ppi;
+      // Auto sheets store the mode, not the chosen point size. Flag only substantial reductions.
+      return card.textSheet.size ? card.textSheet.size * scale < Album.textLimits.autoMin : scale < .5;
+    });
     const cropped = matches(section => {
       const photo = section.photo;
       if (!photo?.frame || photo.zoom > 1) return false;
@@ -31,6 +38,7 @@ const PrintReview = (() => {
     if (stale.length) messages.push("По QR откроется предыдущая версия" + where(stale) + ". Обнови послание, чтобы были видны правки.");
     if (clipped.length) messages.push("Подпись не поместилась целиком" + where(clipped) + ". Сократи текст или выбери другой макет.");
     if (empty.length) messages.push("В коллаже есть пустые места" + where(empty) + ".");
+    if (smallText.length) messages.push("Текст может получиться мелким" + where(smallText) + ". Проверь размер или напечатай лист отдельно.");
     if (cropped.length) messages.push("Часть снимка за рамкой" + where(cropped) + ". Проверь края или впиши снимок целиком.");
     if (soft.length) {
       const zoomed = soft.some(i => (sections[i - 1].photo?.zoom || 1) > 1);

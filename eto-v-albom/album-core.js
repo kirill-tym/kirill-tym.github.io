@@ -221,15 +221,121 @@ const Album = (() => {
     })) return null;
     return Object.fromEntries(marginSides.map(side => [side, margins[side]]));
   }
+  // Selections in a textarea use UTF-16 offsets. Keep a whole grapheme in one
+  // style, even when an imported range starts inside an emoji or an accent.
+  const runSegments = globalThis.Intl?.Segmenter && new Intl.Segmenter("ru", { granularity: "grapheme" });
+  // Keep flags, accents, skin tones and joined emoji together in labels as
+  // well as in the printed text, including browsers without Intl.Segmenter.
+  const fallbackClusters = /\r\n|\p{Regional_Indicator}{2}|.[\p{Mark}\p{Emoji_Modifier}]*(?:\u200d.[\p{Mark}\p{Emoji_Modifier}]*)*/gsu;
+  const runFlags = ["bold", "italic", "underline", "heading"];
+  const runKeys = [...runFlags, "color", "highlight"];
+  function graphemeCuts(text) {
+    const offsets = [0];
+    // WebKit's containing() can report the preceding letter as part of an
+    // emoji at a surrogate boundary. The segment iterator is consistent.
+    if (runSegments) {
+      for (const part of runSegments.segment(text)) offsets.push(part.index + part.segment.length);
+    } else {
+      // Preserve common accents, flags, skin tones and joined emoji on older devices.
+      for (const match of text.matchAll(fallbackClusters)) offsets.push(match.index + match[0].length);
+    }
+    return offsets;
+  }
+  function shorten(value, max) {
+    if (value.length <= max) return value;
+    const clusters = runSegments ? runSegments.segment(value) : value.matchAll(fallbackClusters);
+    for (const unit of clusters) {
+      if (max-- > 0) continue;
+      const chunk = value.slice(0,unit.index);
+      const fullWords = chunk.replace(/\s+\S*$/u,"");
+      const end = /\s/u.test(value[unit.index]) || fullWords.length < chunk.length*.55 ? chunk : fullWords;
+      return end.trimEnd().replace(/[.,:!?…–—-]+$/u,"") + "…";
+    }
+    return value;
+  }
+  function cleanRuns(runs, text) {
+    if (!Array.isArray(runs) || !runs.length || typeof text !== "string" || !text) return [];
+    // A plain Russian/Latin letter has no internal boundaries to repair.
+    const cuts = /[^\t\n\u0020-\u024f\u0400-\u0482\u048a-\u052f\u2000-\u200a\u2010-\u2029]/.test(text) ? graphemeCuts(text) : null;
+    const snap = (index, right) => {
+      if (index <= 0) return 0;
+      if (index >= text.length) return text.length;
+      if (!cuts) return index;
+      let lo = 0, hi = cuts.length - 1;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cuts[mid] <= index) lo = mid;
+        else hi = mid;
+      }
+      return cuts[lo] === index || !right ? cuts[lo] : cuts[hi];
+    };
+    const edges = [];
+    for (const run of runs.slice(0, 1000)) {
+      if (!Number.isInteger(run?.start) || !Number.isInteger(run.end) || run.start >= run.end) continue;
+      const start = snap(run.start, false), end = snap(run.end, true);
+      if (start >= end) continue;
+      const style = {};
+      for (const key of runFlags) if (run[key] === true) style[key] = true;
+      for (const key of ["color", "highlight"]) {
+        if (typeof run[key] === "string" && HEX_COLOR.test(run[key])) style[key] = run[key].toLowerCase();
+      }
+      if (Object.keys(style).length) edges.push({ at:start, style, add:true }, { at:end, style });
+    }
+    // Combine overlapping marks, then coalesce adjacent identical spans.
+    edges.sort((a,b) => a.at - b.at);
+    const active = new Set(), result = [];
+    let start = 0;
+    for (const { at:end, style, add } of edges) {
+      if (end > start && active.size) {
+        const marks = active.size === 1 ? active.values().next().value : {};
+        if (active.size > 1) for (const item of active) Object.assign(marks, item);
+        const prev = result.at(-1);
+        if (prev?.end === start && runKeys.every(k => prev[k] === marks[k])) prev.end = end;
+        else if (result.length < 1000) {
+          const span = { start, end };
+          // Keep property order stable for comparisons after a draft reload.
+          for (const key of runKeys) if (marks[key] !== undefined) span[key] = marks[key];
+          result.push(span);
+        }
+        else break;
+      }
+      if (add) active.add(style);
+      else active.delete(style);
+      start = end;
+    }
+    return result;
+  }
+  function sheetStep(value, min, max, scale) {
+    if (!Number.isFinite(value)) return 0;
+    const n = Math.round(value * scale) / scale;
+    return n >= min && n <= max && Math.abs(n - value) < 1e-8 ? n : 0;
+  }
   function cleanTextSheet(value) {
     if (typeof value?.text !== "string" || value.text.length > 10000 || !value.text.trim()) return null;
     const margins = cleanMargins(value.margins);
+    const text = value.text.replace(/\r\n?/g, "\n");
+    const runs = cleanRuns(value.runs, value.text);
+    if (runs.length && text.length !== value.text.length) {
+      // Removing CR from CRLF also moves every following selection offset.
+      const offsets = new Uint16Array(value.text.length + 1);
+      for (let i = 0; i < value.text.length; i++) {
+        offsets[i+1] = offsets[i] + (value.text[i] === "\n" && value.text[i-1] === "\r" ? 0 : 1);
+      }
+      for (const run of runs) { run.start = offsets[run.start]; run.end = offsets[run.end]; }
+    }
+    const leading = sheetStep(value.leading, 1, 2.5, 20);
+    const indent = sheetStep(value.indent, 0, 15, 2);
+    const paragraph = sheetStep(value.paragraph, 0, 12, 2);
     return {
-      text: value.text.replace(/\r\n?/g, "\n"),
+      text,
       font: ["hand", "marck", "bad", "classic"].includes(value.font) ? value.font : "sans",
       size: validTextSize(value.size) ? value.size : 0,
       ...(margins ? { margins } : {}),
-      align: ["left", "right"].includes(value.align) ? value.align : "center",
+      ...(runs.length ? { runs } : {}),
+      ...(leading ? { leading } : {}),
+      ...(indent ? { indent } : {}),
+      ...(paragraph ? { paragraph } : {}),
+      align: ["left", "right", "justify"].includes(value.align) ? value.align : "center",
       valign: ["top", "bottom"].includes(value.valign) ? value.valign : "middle",
       orientation: value.orientation === "landscape" ? "landscape" : "portrait",
       ...(value.framed === true ? { framed: true } : {}),
@@ -427,25 +533,48 @@ const Album = (() => {
       transaction.oncomplete = () => resolve();
       transaction.onerror = event => reject(event.target.error || transaction.error || new Error("Не удалось записать данные альбома."));
       transaction.onabort = () => reject(transaction.error || new Error("Сохранение отменено."));
-      const apply = () => {
+      const rows = options.readRows;
+      let changed = false;
+      const readRow = index => {
+        const store = transaction.objectStore(rows.store);
+        const request = rows.keysOnly ? store.getKey(rows.keys[index]) : store.get(rows.keys[index]);
+        request.onsuccess = () => apply(request.result, index);
+      };
+      const apply = (current, index = 0) => {
         try {
-          callback(transaction);
-          if (!options.probe) transaction.objectStore("settings").put(newId(), "revision");
+          if (callback(transaction, current, index) !== false) changed = true;
+          // Keep a batch atomic without holding a second copy of every
+          // photo in JS. Advance only after the previous row was written.
+          if (rows && index + 1 < rows.keys.length) return readRow(index + 1);
+          if (!options.probe && (!options.skipUnchanged || changed)) transaction.objectStore("settings").put(newId(), "revision");
           transaction.commit?.();
         } catch (error) {
           transaction.abort();
           reject(error);
         }
       };
+      // Reading inside the same write transaction keeps a competing tab
+      // from changing or deleting the card between the read and the put.
+      const prepare = () => {
+        if (rows?.keys.length) return readRow(0);
+        if ("readSetting" in options) {
+          const request = transaction.objectStore("settings").get(options.readSetting);
+          request.onsuccess = () => apply(request.result);
+          return;
+        }
+        if (!("readCard" in options)) return apply();
+        const request = transaction.objectStore("cards").get(options.readCard);
+        request.onsuccess = () => apply(request.result);
+      };
       if ("expected" in options) {
         const read = transaction.objectStore("settings").get("revision");
         read.onsuccess = () => {
-          if (read.result === options.expected) return apply();
+          if (read.result === options.expected) return prepare();
           transaction.abort();
           reject(new Error("В другой вкладке изменился альбом. Перезагрузи страницу и сравни копии заново."));
         };
       } else {
-        apply();
+        prepare();
       }
     });
   }
@@ -511,7 +640,8 @@ const Album = (() => {
   function fitImage(card, image, frame) {
     const [width, height] = card.rotate % 2 ? [image.naturalHeight, image.naturalWidth]
       : [image.naturalWidth, image.naturalHeight];
-    const fill = card.fit === "cover";
+    // Old collages can still specify a crop for an entire sheet of type.
+    const fill = !card.textSheet && card.fit === "cover";
     const ratios = [frame.width / width, frame.height / height];
     const scale = fill ? Math.max(...ratios) * card.zoom : Math.min(...ratios);
     const drawnWidth = width * scale;
@@ -562,8 +692,15 @@ const Album = (() => {
     };
   }
 
-  function drawPhoto(context, image, card, frame, background = "#fffdf8") {
-    const draw = fitImage(card, image, frame);
+  function drawPhoto(context, image, card, frame, background = "#fffdf8", overlayQR = false) {
+    let draw = fitImage(card, image, frame);
+    const qr = card.textSheet && overlayQR && giftQRBox(card, frame);
+    if (qr && draw.x + draw.width > qr.x && draw.y + draw.height > qr.y) {
+      // Leave the QR and its quiet zone intact. Prefer the larger readable sheet.
+      const above = fitImage(card, image, { ...frame, height: Math.max(1, qr.y - frame.y - 1) });
+      const left = fitImage(card, image, { ...frame, width: Math.max(1, qr.x - frame.x - 1) });
+      draw = above.width >= left.width ? above : left;
+    }
     context.save();
     context.beginPath();
     context.rect(frame.x, frame.y, frame.width, frame.height);
@@ -577,7 +714,7 @@ const Album = (() => {
     context.restore();
     // Measured at the actual crop, independent of the printer's output resolution.
     const sourceWidth = card.rotate % 2 ? image.naturalHeight : image.naturalWidth;
-    return { frame, ...draw, zoom: card.fit === "cover" ? card.zoom : 1, ppi: Math.round(DPI * sourceWidth / draw.width) };
+    return { frame, ...draw, zoom: !card.textSheet && card.fit === "cover" ? card.zoom : 1, ppi: Math.round(DPI * sourceWidth / draw.width) };
   }
 
   function wrappedText(context, text, maxWidth) {
@@ -640,16 +777,21 @@ const Album = (() => {
     context.restore();
   }
 
-  function drawGiftQR(context, card, frame) {
+  function giftQRBox(card, frame) {
     const link = cleanGiftLink(card?.giftLink) || cleanLink(card?.audioLink);
     if (!link) return;
     const margin = Math.min(toPixels(3.5), Math.round(Math.min(frame.width, frame.height) * .065));
     const size = Math.min(228, frame.width - 2 * margin, frame.height - 2 * margin);
-    drawQR(context, link, {
+    return {
       x: frame.x + frame.width - margin - size,
       y: frame.y + frame.height - margin - size,
-      size
-    });
+      size, link
+    };
+  }
+
+  function drawGiftQR(context, card, frame) {
+    const box = giftQRBox(card, frame);
+    if (box) drawQR(context, box.link, box);
   }
 
   const dateFontSize = font => Math.min(31, Math.round(font * .69));
@@ -794,7 +936,7 @@ const Album = (() => {
       zoom: slot?.zoom ?? card.zoom,
       cropX: slot?.cropX ?? card.cropX,
       cropY: slot?.cropY ?? card.cropY
-    }, frame, card.textSheet ? paperColor(card.textSheet.paper) : background);
+    }, frame, card.textSheet ? paperColor(card.textSheet.paper) : background, true);
     drawGiftQR(ctx, card, frame);
     return photo;
   }
@@ -915,7 +1057,7 @@ const Album = (() => {
     const colors = HEX_COLOR.test(settings.paper) ? captionColors(background) : {};
     if (settings.layout === "full") {
       const frame = { x: 0, y: 0, width, height };
-      primary = drawPhoto(ctx, images[0], cards[0], frame);
+      primary = drawPhoto(ctx, images[0], cards[0], frame, "#fffdf8", true);
       drawGiftQR(ctx, cards[0], frame);
     } else if (settings.layout === "pair") {
       const mid = Math.round(height / 2);
@@ -956,8 +1098,26 @@ const Album = (() => {
     return { ...size, primary, clipped, placements };
   }
 
-  async function pdfFromPages(pages) {
+  // A4 landscape, nested sheets. After the stack is folded, a reader sees
+  // consecutive A5 pages. Padding belongs strictly after the last story.
+  function bookletOrder(count) {
+    const capacity = 4*Math.ceil(count/4);
+    const sides = [];
+    const slot = i => i < count ? i : null;
+    for (let left=0, right=capacity-1; left<right; left+=2,right-=2) {
+      sides.push([slot(right),slot(left)], [slot(left+1),slot(right-1)]);
+    }
+    return sides;
+  }
+  function pdfText(value) {
+    // PDF text strings use UTF-16 BE for Cyrillic and supplementary characters.
+    let result = "<FEFF";
+    for (let i=0; i<value.length; i++) result += value.charCodeAt(i).toString(16).padStart(4,"0");
+    return result+">";
+  }
+  async function pdfFromPages(pages, { booklet = false, chapters = [] } = {}) {
     if (!pages.length) throw new Error("Выбери хотя бы один снимок.");
+    if (booklet && pages.some(p => p.widthMM !== 148 || p.heightMM !== 210)) throw new Error("Для брошюры нужны страницы A5.");
     const chunks = [];
     const offsets = [0];
     let offset = 0;
@@ -978,21 +1138,50 @@ const Album = (() => {
       add(payload);
       add("\nendstream");
     };
-    add("%PDF-1.4\n");
-    add(new Uint8Array([37, 226, 227, 207, 211, 10]));
-    object(1, () => add("<< /Type /Catalog /Pages 2 0 R >>"));
-    const children = pages.map((_, i) => (3 + i * 3) + " 0 R").join(" ");
-    object(2, () => add("<< /Type /Pages /Kids [" + children + "] /Count " + pages.length + " >>"));
-    pages.forEach((page, index) => {
-      const id = 3 + index * 3;
-      const width = toPt(page.widthMM);
-      const height = toPt(page.heightMM);
-      object(id, () => add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + width + " " + height
-        + "] /Resources << /XObject << /Photo " + (id + 2) + " 0 R >> >> /Contents " + (id + 1) + " 0 R >>"));
-      object(id + 1, () => stream("<< ", encoder.encode("q\n" + width + " 0 0 " + height + " 0 0 cm\n/Photo Do\nQ\n")));
-      object(id + 2, () => stream("<< /Type /XObject /Subtype /Image /Width " + page.width + " /Height " + page.height
-        + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode ", page.blob));
+    const order = booklet ? bookletOrder(pages.length) : pages.map((_,i) => [i]);
+    let sequence = 3;
+    const sides = order.map(indices => {
+      const id = sequence;
+      sequence += 2;
+      const images = [];
+      indices.forEach((i,j) => {
+        if (i !== null) images.push({ id:sequence++, page:pages[i], x:booklet ? (j ? 148.5 : .5) : 0, name:j ? "Right" : "Photo" });
+      });
+      return { id, images };
     });
+    const links = booklet ? [] : chapters.filter(item => item.title && sides[item.page]);
+    const outline = links.length ? " /Outlines " + sequence + " 0 R" : "";
+    const duplex = booklet ? " /ViewerPreferences << /PrintScaling /None /Duplex /DuplexFlipShortEdge >>" : "";
+    add(booklet ? "%PDF-1.7\n" : "%PDF-1.4\n");
+    add(new Uint8Array([37, 226, 227, 207, 211, 10]));
+    object(1, () => add("<< /Type /Catalog /Pages 2 0 R" + outline + duplex + " >>"));
+    const children = sides.map(side => side.id + " 0 R").join(" ");
+    object(2, () => add("<< /Type /Pages /Kids [" + children + "] /Count " + sides.length + " >>"));
+    sides.forEach(({id,images}) => {
+      const width = toPt(booklet ? 297 : images[0].page.widthMM);
+      const height = toPt(booklet ? 210 : images[0].page.heightMM);
+      const resources = images.map(i => "/" + i.name + " " + i.id + " 0 R").join(" ");
+      object(id, () => add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + width + " " + height
+        + "] /Resources << /XObject << " + resources + " >> >> /Contents " + (id + 1) + " 0 R >>"));
+      const content = images.map(i => "q\n" + toPt(i.page.widthMM) + " 0 0 " + height + " " +
+        (i.x ? toPt(i.x) : "0") + " 0 cm\n/" + i.name + " Do\nQ\n").join("");
+      object(id + 1, () => stream("<< ", encoder.encode(content)));
+      for (const {id:ref,page} of images) {
+        object(ref, () => stream("<< /Type /XObject /Subtype /Image /Width " + page.width + " /Height " + page.height
+          + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode ", page.blob));
+      }
+    });
+    if (links.length) {
+      object(sequence,() => add("<< /Type /Outlines /First " + (sequence+1) + " 0 R /Last " +
+        (sequence+links.length) + " 0 R /Count " + links.length + " >>"));
+      links.forEach(({title,page},i) => {
+        const id = sequence+1+i;
+        const prev = i ? " /Prev " + (id-1) + " 0 R" : "";
+        const next = i+1 < links.length ? " /Next " + (id+1) + " 0 R" : "";
+        object(id,() => add("<< /Title " + pdfText(title) + " /Parent " + sequence + " 0 R" +
+          prev + next + " /Dest [" + sides[page].id + " 0 R /Fit] >>"));
+      });
+    }
     const startXref = offset;
     add("xref\n0 " + offsets.length + "\n0000000000 65535 f \n");
     offsets.slice(1).forEach(value => add(String(value).padStart(10, "0") + " 00000 n \n"));
@@ -1048,7 +1237,9 @@ const Album = (() => {
     }
     const data = { format: "eto-v-albom", version: 1, gift, cards: entries };
     if (!gift && editor) data.editor = editor;
-    return new Blob([JSON.stringify(data)], { type: "application/json" });
+    const file = new Blob([JSON.stringify(data)], { type: "application/json" });
+    if (file.size > ARCHIVE_LIMIT) throw new Error("Копия получается больше 160 МБ.");
+    return file;
   }
 
   async function decodeArchive(file, allowEmpty = false) {
@@ -1099,6 +1290,6 @@ const Album = (() => {
   return { AUDIO_LIMIT, clamp, localDate, validDate, formatDate, countLabel, newId, cleanLink, cleanGiftLink, makeCard, preparePhoto, isAppleMobile,
     collageTemplates, collageTemplate, collageSections, normalizeCollage, drawCollagePhoto, suggestCollage, paperChoice, paperColor, captionStyle, cleanSignature, drawInk, cleanAdjust,
     getPageSize, makePages, imageFrom, encodeJPEG, withPrintDensity, openDB, readStore, writeStores, drawPage, drawPhoto, drawInscription, drawGiftQR, wrappedText, fitImage, toPixels, cropAfterDrag, beginPinch, cropAfterPinch,
-    captionColors, cleanTextSheet, textSizes, textLimits, validTextSize, marginSides, dpi: DPI,
-    supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, encodeArchive, decodeArchive };
+    captionColors, cleanTextSheet, cleanRuns, graphemeCuts, shorten, textSizes, textLimits, validTextSize, marginSides, dpi: DPI,
+    supportsBlobs, packMedia, packedIfReady, unpackMedia, driveGiftHash, drawQR, pdfFromPages, bookletOrder, encodeArchive, decodeArchive };
 })();

@@ -82,6 +82,7 @@ const CollageEditor = (() => {
     const query = byId("picker-query");
     const choices = byId("picker-photos");
     const picked = new Set();
+    let previousPicks = [];
     const history = [];
     const points = new Map();
     let initial;
@@ -129,6 +130,7 @@ const CollageEditor = (() => {
     const slot = () => draft.slots[activeSlot];
     const count = () => template().cells.length;
     const activeSlots = () => draft.slots.slice(0, count());
+    const photoSlots = () => activeSlots().filter(item => !album.get(item.cardId)?.textSheet);
     const draftCards = () => activeSlots().map(item => album.get(item.cardId) || null);
     function inspectorMode(editing) {
       dialog.classList.toggle("editing-slot", editing);
@@ -157,6 +159,10 @@ const CollageEditor = (() => {
 
     function fillSlots() {
       const cards = getCards();
+      // Older drafts and saved projects may have applied a bulk crop to text.
+      for (const item of draft.slots) {
+        if (album.get(item.cardId)?.textSheet) Object.assign(item, { fit: "contain", zoom: null, cropX: null, cropY: null });
+      }
       const selected = cards.find(card => card.id === getSelection());
       const candidates = selected ? [selected, ...cards.filter(card => card !== selected)] : cards;
       const assigned = new Set(draft.slots.map(item => item.cardId));
@@ -336,18 +342,22 @@ const CollageEditor = (() => {
     function renderInspector() {
       const selected = slot();
       const card = album.get(selected.cardId);
+      const photos = photoSlots();
+      const hasText = photos.length < count();
       const title = "Секция " + (activeSlot + 1);
       reflect(byId("collage-slot-title"), "textContent", title);
       reflect(byId("collage-tab-title"), "textContent", title);
       renderPhotos(card);
       reflect(swap, "hidden", count() < 2);
-      reflect(fitAll, "hidden", count() < 2);
+      reflect(fitAll, "hidden", count() < 2 || (hasText && !photos.some(item => album.has(item.cardId))));
       reflect(match, "disabled", !activeSlots().some(item => item.cardId));
-      reflect(fitAll, "textContent", activeSlots().every(item => item.fit === "contain") ? "Заполнить все" : "Вписать все");
+      reflect(fitAll, "textContent", (photos.every(item => item.fit === "contain") ? "Заполнить " : "Вписать ") + (hasText ? "фото" : "все"));
       reflect(byId("collage-empty"), "hidden", !card);
       reflect(byId("collage-photo-options"), "hidden", !card);
       reflect(byId("collage-smart"), "hidden", !!card?.textSheet);
       reflect(byId("collage-edit-text"), "hidden", !card?.textSheet);
+      reflect(fit, "disabled", !!card?.textSheet);
+      reflect(fit.querySelector('[value="contain"]'), "textContent", card?.textSheet ? "Текст всегда целиком" : "Вписать фото целиком");
       reflect(fit, "value", selected.fit);
       reflect(byId("collage-zoom-control"), "hidden", !card || selected.fit !== "cover");
       reflect(zoom, "value", String(selected.zoom ?? card?.zoom ?? 1));
@@ -580,7 +590,7 @@ const CollageEditor = (() => {
           (getSettings().collageDragAny !== false || index === activeSlot)) {
         const bounds = canvas.getBoundingClientRect();
         const card = album.get(section.cardId);
-        if (card && bounds.width && bounds.height) {
+        if (card && !card.textSheet && bounds.width && bounds.height) {
           Object.assign(drag, {
             section, cropX: section.cropX ?? card.cropX, cropY: section.cropY ?? card.cropY,
             overflowX: geometry.overflowX, overflowY: geometry.overflowY,
@@ -634,7 +644,7 @@ const CollageEditor = (() => {
       const target = slot();
       const card = album.get(target?.cardId);
       const frame = renderedPage?.sections[activeSlot]?.photo?.frame;
-      if (!card || !frame || importing) return;
+      if (!card || card.textSheet || !frame || importing) return;
       control.disabled = true;
       const stamp = revision;
       try {
@@ -658,8 +668,9 @@ const CollageEditor = (() => {
     }
 
     fitAll.onclick = () => {
-      const mode = activeSlots().every(item => item.fit === "contain") ? "cover" : "contain";
-      activeSlots().forEach(item => { item.fit = mode; });
+      const photos = photoSlots();
+      const mode = photos.every(item => item.fit === "contain") ? "cover" : "contain";
+      photos.forEach(item => { item.fit = mode; });
       renderInspector();
       queuePreview();
     };
@@ -712,6 +723,7 @@ const CollageEditor = (() => {
       stopDrag();
       picked.clear();
       for (const item of activeSlots()) if (album.has(item.cardId)) picked.add(item.cardId);
+      previousPicks = [...picked];
       renderPicker();
       picker.showModal();
     };
@@ -721,6 +733,7 @@ const CollageEditor = (() => {
       choices.replaceChildren();
       pickButtons.clear();
       picked.clear();
+      previousPicks = [];
     });
     query.oninput = filterPicker;
     choices.onclick = event => {
@@ -734,16 +747,20 @@ const CollageEditor = (() => {
     byId("picker-clear").onclick = () => { picked.clear(); syncPicked(); };
     byId("picker-apply").onclick = () => {
       if (!picked.size || !draft || importing) return;
-      const same = picked.size === count() && [...picked].every((id, i) => id === draft.slots[i].cardId);
-      history[cursor].slot = activeSlot;
-      if (!same) {
-        const showCaption = activeSlots().some(item => item.showCaption);
-        const selected = slot();
-        draft.slots = [...picked].map(id =>
-          draft.slots.find(item => item.cardId === id) || freshSlot(album.get(id), showCaption));
-        if (picked.size !== count()) draft.template = Album.collageTemplates.find(item => item.cells.length === picked.size).id;
-        activeSlot = Math.max(0, draft.slots.indexOf(selected));
+      // The picker lists each card once. A matching selection can represent a
+      // hand-built layout with repeated photos, empty cells and individual crops.
+      const ids = [...picked];
+      if (ids.length === previousPicks.length && ids.every((id, i) => id === previousPicks[i])) {
+        picker.close();
+        return;
       }
+      history[cursor].slot = activeSlot;
+      const showCaption = activeSlots().some(item => item.showCaption);
+      const selected = slot();
+      draft.slots = ids.map(id => selected.cardId === id ? selected :
+        draft.slots.find(item => item.cardId === id) || freshSlot(album.get(id), showCaption));
+      if (picked.size !== count()) draft.template = Album.collageTemplates.find(item => item.cells.length === picked.size).id;
+      activeSlot = Math.max(0, draft.slots.indexOf(selected));
       arrange();
       picker.close();
       redraw();
@@ -791,11 +808,13 @@ const CollageEditor = (() => {
       queuePreview();
     });
     fit.addEventListener("change", () => {
+      if (album.get(slot().cardId)?.textSheet) return renderInspector();
       slot().fit = fit.value;
       renderInspector();
       queuePreview();
     });
     zoom.addEventListener("input", () => {
+      if (album.get(slot().cardId)?.textSheet) return renderInspector();
       slot().zoom = Number(zoom.value);
       showZoom();
       queuePreview("zoom", activeSlot);
@@ -886,13 +905,19 @@ const CollageEditor = (() => {
       }, null, area && area.width > area.height);
     };
     byId("collage-edit-text").onclick = () => {
-      const card = album.get(slot()?.cardId);
-      if (!draft || importing || tutorial || !card?.textSheet) return;
+      if (!draft || importing || tutorial) return;
+      const target = slot();
+      const card = album.get(target.cardId);
+      if (!card?.textSheet) return;
       stopDrag();
-      onAddText(() => {
+      onAddText(saved => {
+        if (!draft || !saved) return;
         indexPhotos();
+        const copy = saved.id !== card.id;
+        // A conflict copy belongs only in the edited cell. Keep its local caption and date.
+        if (copy) target.cardId = saved.id;
         redraw();
-        notice("Текст обновлён в коллаже и альбоме.");
+        notice(copy ? "Копия сохранена в альбоме и вставлена в эту секцию." : "Текст обновлён в коллаже и альбоме.");
       }, card);
     };
     byId("collage-load-photo").addEventListener("click", () => fileInput.click());

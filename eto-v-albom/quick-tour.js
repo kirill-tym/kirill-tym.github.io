@@ -78,7 +78,7 @@ const QuickTour = (() => {
       { id:"sheet-add", screen:"collage", target:"#collage-load-text",
         title:"Нажми «Текст» в секции", copy:"Впиши фразу и выбери «В коллаж». Для примера возьмём нашу." },
       { id:"sheet-result", screen:"collage", target:'#collage-hitboxes [data-slot="0"]', type:"info",
-        title:"Фраза на месте", copy:"Для правки нажми «Изменить текст» в этой секции." }
+        title:"Фраза на месте", copy:"Лист виден целиком. Для правки нажми «Изменить текст»." }
     ]},
     { name:"Запись", title:"Длинный текст", icon:"prose", since:"3.1.2", steps:[
       { id:"long-open", tool:sheetTool, target:sheetButton, title:sheetPrompt,
@@ -97,6 +97,48 @@ const QuickTour = (() => {
         copy:"У каждого края свой отступ в миллиметрах.", action:() => get("text-manual-margins").click() },
       { id:"insets-slider", screen:"sheet", target:"#text-margin-left-control", type:"range", range:"text-margin-left",
         title:"Подвигай ползунок", copy:"Пунктир не печатается. Выключи ручные поля, чтобы вернуть «Авто»." }
+    ]},
+    { name:"Режимы", title:"Четыре режима и оформление", icon:"modes", since:"3.3.0", steps:[
+      { id:"modes-open", target:"#open-modes", title:"Открой выбор режима",
+        copy:"Здесь можно сменить редактор. Сайт запомнит твой выбор." },
+      { id:"modes-photo", screen:"modes", target:"#choose-photo-easy", type:"info",
+        title:"Хочется просто напечатать фото?", copy:"Выбери лёгкое фото. В сложном остались коллажи и QR." },
+      { id:"modes-text", screen:"modes", target:"#choose-text-pro", title:"Попробуй «Сложный текст»",
+        copy:"В лёгком есть шрифт и размер. Здесь можно оформлять отдельные слова." },
+      { id:"modes-bold", screen:"sheet", target:"#tf-bold", title:"Нажми «Ж»",
+        copy:"Мы уже выделили первую строку. Без выделения стиль меняется у всего текста.", action:press },
+      { id:"modes-writing", screen:"sheet", target:"#tw-open", type:"info",
+        title:"Первая строка стала жирной", copy:"Здесь можно развернуть поле на весь экран. Под лупой — поиск и замена." },
+      { id:"modes-styles", screen:"sheet", target:"#text-styles", type:"info",
+        title:"Примерь целый стиль", copy:"«Книга», «Письмо», «Открытка» или «Заметка». Текст останется твоим." },
+      { id:"modes-spacing", screen:"sheet", target:"#tf-paragraphs summary", type:"info",
+        title:"Настрой абзацы", copy:"Здесь меняются отступ первой строки и расстояние между строками." }
+    ]},
+    { name:"Дневник", title:"От записи до книги", icon:"journal", since:"3.3.0", steps:[
+      { id:"journal-open", target:"#open-journal", title:"Открой дневник", copy:"Попробуем собрать книгу на примере." },
+      { id:"journal-new", screen:"journal", target:"#jr-new", title:"Добавь запись",
+        copy:"Подойдёт и короткая подпись, и целая глава." },
+      { id:"journal-entry", screen:"entry", target:"#jr-entry-save", title:"Сохрани историю",
+        copy:"Фото, место и имя автора можно добавить позже." },
+      { id:"journal-share", screen:"journal", target:"#jr-more", type:"info", title:"Соберите книгу вместе",
+        copy:"В меню записи есть «Поделиться». Здесь можно принять файл близкого." },
+      { id:"journal-book", screen:"journal", target:"#jr-book", title:"Нажми «В книгу»",
+        copy:"Поиск и избранное помогут выбрать записи." },
+      { id:"book-next", screen:"book", target:"#book-next", title:"Перелистни страницу",
+        copy:"Длинные записи продолжаются на следующих листах.", action:press },
+      { id:"book-theme", screen:"book", target:"#book-themes", group:"[data-theme-id]",
+        title:"Выбери оформление", copy:"Оно будет и на бумаге.", action:press },
+      { id:"book-format", screen:"book", target:"#book-format", type:"info", title:"Выбери бумагу",
+        copy:"Для фотопринтера — 100 × 148 мм. «Книжка на A4» расставит страницы для сгиба." },
+      { id:"book-output", screen:"book", target:"#book-pdf", type:"info", title:"Книга готова",
+        copy:"Скачай PDF для печати. Чтобы вернуться к макету, нажми «Сохранить»." }
+    ]},
+    { name:"Черновики", title:"Черновики и перенос текста", icon:"novel", since:"3.3.0", steps:[
+      { id:"drafts-open", tool:sheetTool, target:sheetButton, title:sheetPrompt, copy:"У «Пустого листа» тоже есть обновления." },
+      { id:"drafts-list", screen:"sheet", target:"#text-drafts", type:"info", title:"Здесь твои черновики",
+        copy:"Начатый текст останется в этом браузере." },
+      { id:"drafts-book", screen:"sheet", target:"#text-to-book", type:"info", title:"Тесно на одном листе?",
+        copy:"Эта кнопка разложит текст по страницам книги." }
     ]},
     { name:"Ещё", title:"QR и Студия", icon:"spark", steps:[
       { id:"message", target:() => compact.matches ? get("mobile-memory") : get("open-memory"), title:"Открой QR-код" },
@@ -145,6 +187,10 @@ const QuickTour = (() => {
     ]}
   ];
   const screens = {
+    modes:   { id:"mode-picker", show:() => WorkModes.choose(true) },
+    journal: { id:"journal-dialog", show:() => Journal.open() },
+    entry:   { id:"journal-entry", show:() => Journal.practiceEntry() },
+    book:    { id:"book-dialog", show:() => Journal.practiceBook() },
     album:   { id:"album-dialog", show:() => get("open-album").click() },
     sheet:   { id:"text-dialog", show:() => textEditor.practice.open(), close:() => textEditor.practice.close() },
     message: { id:"memory-dialog", show:() => openMemory({ tutorial:true }) },
@@ -168,7 +214,8 @@ const QuickTour = (() => {
   };
   const label = value => typeof value === "function" ? value() : value || "";
   const activeTool = () => compact.matches ? label(step.tool) || undefined : undefined;
-  const target = () => typeof step.target === "function" ? step.target() : find(step.target);
+  const target = () => typeof step.target === "function" ? step.target() :
+    step.screen ? screenDialog(step.screen)?.querySelector(step.target) : find(step.target);
   const hasNext = () => step !== steps().at(-1) || chapter !== route.at(-1);
   const screenDialog = name => find("#" + screens[name].id + "[open]");
 
@@ -194,6 +241,7 @@ const QuickTour = (() => {
     if (guide.open) guide.close();
     saved.restore?.();
     document.body.classList.remove("touring");
+    WorkModes.finishLesson();
     setTool(saved.tool);
     if (saved.manual) help.focus({ preventScroll:true });
     window.scrollTo({ top:saved.y, left:saved.x, behavior:"instant" });
@@ -211,6 +259,7 @@ const QuickTour = (() => {
     const editing = chapter.icon === "sheet" ? null : screenDialog("collage");
     const draft = editing && collageEditor.snapshot();
     return { step, chapter, data:JSON.stringify({ cards, selected, settings }), sheet:textEditor.practice.snapshot(),
+      book:screenDialog("book") && JournalBook.practiceState(),
       draft, section:editing?.classList.contains("editing-slot") ? Number(slot()) : null,
       picks:screenDialog("picker") && picked().map(el => el.dataset.pick) };
   }
@@ -241,8 +290,12 @@ const QuickTour = (() => {
     let raised = false;
     for (const name of keep) {
       if (screenDialog(name)) continue;
-      if (name === "sheet" && saved) textEditor.practice.open(saved.sheet);
-      else if (name === "sheet" && chapter.icon === "prose") {
+      if (name === "book" && saved?.book) Journal.practiceBook(saved.book);
+      else if (name === "sheet" && saved) textEditor.practice.open(saved.sheet);
+      else if (name === "sheet" && chapter.icon === "modes") {
+        textEditor.practice.open({ text:"Утро у озера\n\nМы встали раньше всех. Пока закипал чайник, на другом берегу уже спускали на воду лодку.", font:"classic", size:13, align:"left" });
+      }
+      else if (name === "sheet" && ["prose","novel"].includes(chapter.icon)) {
         textEditor.practice.open({ text:journal, font:"classic", size:8, align:"left" });
       }
       else if (name === "sheet" && chapter.icon === "insets") {
@@ -267,9 +320,16 @@ const QuickTour = (() => {
     if (screenDialog("sheet")) {
       await printFonts;
       if (session !== currentSession) return;
+      if (chapter.icon === "modes") {
+        textEditor.setMode("text-pro");
+        get("text-title").querySelector("span").textContent = "Сложный текст";
+        get("text-body").setSelectionRange(0,12);
+        get("text-body").dispatchEvent(new Event("select"));
+      }
       textEditor.practice.refresh();
     }
-    if (screenDialog("collage")) await collageEditor.ready();
+    if (screenDialog("book")) await JournalBook.ready();
+    else if (screenDialog("collage")) await collageEditor.ready();
     else if (state.practice) await previewReady;
     if (session !== currentSession) return;
     draw();
@@ -441,7 +501,8 @@ const QuickTour = (() => {
 
   function updateCount(sequence) {
     const pos = sequence.indexOf(step) + 1;
-    const heading = news ? route.length === 1 ? "Новое" : "Новое · " + chapter.name : chapter.name;
+    const short = route.length === 1 || sideways.matches || window.innerWidth < 381;
+    const heading = news ? short ? "Новое" : "Новое · " + chapter.name : chapter.name;
     const count = heading + " · " + pos + "/" + sequence.length;
     if (get("tour-count").textContent === count) return;
     get("tour-count").textContent = count;
@@ -603,9 +664,10 @@ const QuickTour = (() => {
 
   async function begin(manual, updates = null) {
     if (session || (!manual && started) || document.hidden || state.busy || state.recording ||
-        state.recordingPending || drag || document.querySelector("dialog[open]")) return false;
+        state.recordingPending || drag || document.querySelector("dialog[open]:not(.sheet-mode)")) return false;
     started = true;
     session = { manual, x:window.scrollX, y:window.scrollY, tool:app.dataset.tool };
+    WorkModes.beginLesson();
     setTool(null);
     document.body.classList.add("touring");
     window.addEventListener("resize", schedule);
@@ -663,7 +725,7 @@ const QuickTour = (() => {
     }
   }
 
-  function mount() {
+  function mount(onReady) {
     if ("ResizeObserver" in window) observer = new ResizeObserver(schedule);
     next.onclick = () => advance();
     back.onclick = () => {
@@ -719,6 +781,7 @@ const QuickTour = (() => {
       }
       // The tab may have gone into the background while awaiting the lock.
       if (!started && document.hidden) document.addEventListener("visibilitychange", auto, { once:true });
+      else onReady?.();
     };
     auto();
   }

@@ -249,7 +249,7 @@ const PrintStudio = (() => {
       let changed=0;
       try {
         for (const [i,place] of original.geometry.placements.entries()) {
-          if (!place?.photo) continue;
+          if (!place?.photo || original.geometry.cards[i]?.textSheet) continue;
           const result=await PhotoLab.smart(original.geometry.cards[i],place.photo.frame);
           if (original!==ready || !d.open) return;
           if (result.values) {o.edits.set(position+"."+i,result.values);changed++;}
@@ -309,9 +309,14 @@ const PrintStudio = (() => {
       if (guides) guides.hidden=type==="instant" && o.variant==="1";
       if (fill) fill.hidden=type==="instant" && o.variant==="1";
       if (qr) qr.hidden=!chosen.some(linked);
+      const onlyText=chosen.length>0 && chosen.every(c=>c.textSheet);
+      fit.disabled=onlyText;
+      fit.value=onlyText?"contain":o.fit;
+      fit.querySelector('[value="contain"]').textContent=onlyText?"Текст всегда целиком":"Показать фото целиком";
       const repetition=chosen.length && (type==="calendar"&&o.variant==="12"&&chosen.length<12 ||
         o.fill&&["mini","booth","instant"].includes(type)&&chosen.length%capacity(o)!==0);
       const notes=[];
+      if (!onlyText && chosen.some(c=>c.textSheet)) notes.push("Кадрирование меняет только фото. Текст остаётся целиком.");
       if (repetition) notes.push("Часть кадров повторяется. Чтобы заменить их, выбери больше фото.");
       if (type==="compare" && chosen.length%2) notes.push("Для последнего сравнения нужен второй кадр.");
       if (type==="series") notes.push("Порядок и поворот листа подобраны под пропорции снимков.");
@@ -339,7 +344,7 @@ const PrintStudio = (() => {
       empty.hidden=!!page;
       count.textContent=page?sheetLabel(pages.length):"";
       pageText.textContent=page?[page.size.widthMM+" × "+page.size.heightMM+" мм",pages.length>1?position+1+" / "+pages.length:""].filter(Boolean).join("   ·   "):"";
-      cropNote.hidden=o.fit!=="cover" || !page;
+      cropNote.hidden=o.fit!=="cover" || !page?.list.some(c=>c&&!c.textSheet);
       smart.hidden=cropNote.hidden;
       if (!page) {surface=null;return;}
       for (const b of gallery.children) b.classList.toggle("active",page.list.some(c=>c&&c.id===b.dataset.id));
@@ -364,7 +369,7 @@ const PrintStudio = (() => {
         cropNote.textContent=(loss>=8?"Вне рамки до "+loss+"% кадра. ":"")+"Перетащи фото в рамке, чтобы выбрать видимую часть.";
         if(geometry.month && Number(o.day)>geometry.month.days) messages.push("В этом месяце нет выбранного числа.");
         PrintReview.notes(warnings,messages);
-        paper.classList.toggle("draggable",o.fit==="cover");
+        paper.classList.toggle("draggable",!cropNote.hidden);
         ready={page,images,geometry};
         enabled(!invalid());
       } catch(error) { if (rev===generation) failure(error); }
@@ -407,7 +412,7 @@ const PrintStudio = (() => {
         const b=p?.photo?.frame;
         return b&&x>=b.x&&x<b.x+b.width&&y>=b.y&&y<b.y+b.height;
       });
-      if(i<0)return;
+      if(i<0||ready.geometry.cards[i]?.textSheet)return;
       paper.setPointerCapture(e.pointerId);
       const photo=ready.geometry.placements[i].photo,c=ready.geometry.cards[i];
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,cropX:c.cropX,cropY:c.cropY,

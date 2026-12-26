@@ -19,7 +19,7 @@ const AlbumRelease = (() => {
     hint.hidden = false;
   }
 
-  function mount({ canReload }) {
+  function mount({ canReload, blocked, notice }) {
     const byId = id => document.getElementById(id);
     const version = document.querySelector('meta[name="album-version"]').content;
     const checkButton = byId("check-update");
@@ -62,7 +62,11 @@ const AlbumRelease = (() => {
       refreshUI();
       if (!pending() || reloadStarted || document.hidden || !(mayAutoApply || manualApply)) return;
       if (!canReload()) {
-        if (manualApply) status.textContent = "Заверши запись или сохранение, затем обнови приложение.";
+        if (manualApply) {
+          manualApply = false;
+          status.textContent = blocked?.() || "Заверши запись или сохранение, затем обнови приложение.";
+          notice?.(status.textContent);
+        }
         return;
       }
       if (reloadNeeded) {

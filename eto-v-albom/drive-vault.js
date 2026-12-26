@@ -272,7 +272,7 @@ const DriveVault=(()=>{
     function intro(){
       secret="";plan=null;
       const explanation=textElement("div","","vault-explanation");
-      explanation.append(useIcon("lock"),note("Копии шифруются в браузере и сохраняются на твоём Диске без доступа по ссылке. Передача только по кнопке. Корзина и примеры остаются на устройстве."));
+      explanation.append(useIcon("lock"),note("Копии шифруются в браузере и сохраняются на твоём Диске без доступа по ссылке. Передача только по кнопке. Дневник, книги, корзина и примеры остаются на устройстве."));
       const connect=main("Выбрать аккаунт Google","vault-connect",async()=>{
         if(!state.db||state.storageFailed)throw new Error("Для синхронизации разреши браузеру сохранять данные сайта.");
         if(!navigator.onLine)throw new Error("Для синхронизации нужен интернет.");

@@ -1,13 +1,7 @@
 "use strict";
 
 const TextSheet = (() => {
-  const fonts = {
-    sans: ["550", "Manrope, sans-serif", 1.36],
-    classic: ["550", "Literata, serif", 1.45],
-    hand: ["530", "Caveat, cursive", 1.24],
-    marck: ["400", '"Marck Script", cursive', 1.34],
-    bad: ["400", '"Bad Script", cursive', 1.64]
-  };
+  const fonts = RichLayout.fonts;
   const blank = () => ({ text: "", font: "sans", size: 0, align: "center", valign: "middle",
     orientation: "portrait", paper: "white" });
   const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("ru") : null;
@@ -15,6 +9,12 @@ const TextSheet = (() => {
   const format = number => String(number).replace(".", ",");
   const equalMargins = mm => ({ left: mm, right: mm, top: mm, bottom: mm });
   const sides = { left: "Слева", right: "Справа", top: "Сверху", bottom: "Снизу" };
+  const presets = [
+    ["Книга", { font:"classic", align:"justify", valign:"top", size:11, leading:1.45, indent:4, paragraph:1.5, paper:"white" }],
+    ["Письмо", { font:"marck", align:"left", valign:"middle", size:14, leading:1.35, paragraph:2, paper:"cream" }],
+    ["Открытка", { font:"hand", align:"center", valign:"middle", size:24, leading:1.25, paper:"rose" }],
+    ["Заметка", { font:"sans", align:"left", valign:"top", size:12, leading:1.35, paragraph:1, paper:"white" }]
+  ];
 
   // Measure in real print pixels. Preserve paragraphs and prefer whole words.
   // Very long words (including links) can break between grapheme clusters.
@@ -122,14 +122,18 @@ const TextSheet = (() => {
     const compactMargins = sheet.margins || equalMargins(4);
     if (!sheet.text.replace(/[\s\p{Cf}]/gu, "")) return { page, margins: standard, empty: true };
     if (sheet.text.length > 10000) return { page, margins: standard, overflow: true, limit: true };
-    const paragraphs = sheet.text.trimEnd().replace(/\t/g, "    ").split(/\r\n?|\n|\u2028|\u2029/).map(line => line.match(/ +|[^ ]+/gu) || []);
+    // Keep the original shaping and line breaks for every unformatted sheet.
+    const rich = sheet.runs?.length || sheet.leading || sheet.indent || sheet.paragraph || sheet.align === "justify";
+    const paragraphs = rich ? RichLayout.prepare(sheet) :
+      sheet.text.trimEnd().replace(/\t/g, "    ").split(/\r\n?|\n|\u2028|\u2029/).map(line => line.match(/ +|[^ ]+/gu) || []);
+    const arrange = rich ? RichLayout.layout : layout;
     function fit(pt, compact) {
       // In manual mode a tighter line spacing never moves the four edges.
       const margins = compact ? compactMargins : standard;
       const x = Album.toPixels(margins.left), y = Album.toPixels(margins.top);
       const width = page.width - x - Album.toPixels(margins.right);
       const height = page.height - y - Album.toPixels(margins.bottom);
-      const result = layout(ctx, sheet, paragraphs, pt, width, height, compact, measurements);
+      const result = arrange(ctx, sheet, paragraphs, pt, width, height, compact, measurements);
       return result && { ...result, margins, x, y, height };
     }
     function trySize(pt, allowCompact) {
@@ -166,8 +170,11 @@ const TextSheet = (() => {
     if (!best) return { page, margins: compactMargins, overflow: true };
     const { margins, x, y, height } = best;
     const dy = sheet.valign === "top" ? 0 : sheet.valign === "bottom" ? height - best.bottom : (height - best.bottom) / 2;
-    ctx.font = best.font;
-    for (const line of best.lines) ctx.fillText(line.text, x + line.x, y + dy + line.baseline);
+    if (rich) RichLayout.draw(ctx, best, x, y + dy);
+    else {
+      ctx.font = best.font;
+      for (const line of best.lines) ctx.fillText(line.text, x + line.x, y + dy + line.baseline);
+    }
     return needsConfirmation ? { page, margins, overflow: true, suggestion: best.pt } : { page, margins, pt: best.pt };
   }
 
@@ -200,9 +207,21 @@ const TextSheet = (() => {
     const points = get("points"), auto = get("auto"), manual = get("manual-margins");
     const fields = dialog.querySelector(".text-fields"), guides = get("guides");
     const buttons = ["print", "save", "jpg", "pdf", "expand"].map(get);
-    const position = dialog.querySelectorAll("[data-align],[data-valign]");
-    let sheet, editing, insert, draft, cleared, frame, result;
+    let sheet, editing, insert, cleared, frame, result;
     let loading = true, working = false, tutorial = false, invalidSize = false, lastMargins;
+    const drafts = TextDrafts.mount({ get, load });
+    const formatting = TextFormat.mount({
+      dialog, body, reveal, notice, read: () => sheet,
+      change() { measurements.clear(); cleared = null; update(); },
+      restore(value) {
+        const scroll = body.scrollTop;
+        setSheet(value);
+        body.scrollTop = scroll;
+        update();
+      }
+    });
+    const writing = TextWriting.mount({dialog,body,formatting,drafts,render});
+    const position = dialog.querySelectorAll("[data-align],[data-valign]");
     const syncPaper = CollageEditor.bindPalette(get("palette"), paper => { sheet.paper = paper; update(); });
     for (const pt of Album.textSizes) size.add(new Option(format(pt) + " пт", pt));
     const custom = new Option();
@@ -286,12 +305,20 @@ const TextSheet = (() => {
     const viewport = window.visualViewport;
     function resize() {
       if (!viewport || !dialog.open) return;
-      const keyboard = viewport.scale === 1 && window.innerHeight - viewport.height > 120;
+      const keyboard = viewport.scale === 1 && window.innerHeight - viewport.height > 120 &&
+        !document.activeElement?.closest("dialog[open]:not(#text-dialog)");
       dialog.classList.toggle("typing", keyboard);
       if (keyboard) {
         dialog.style.setProperty("--visible-height", viewport.height + "px");
         dialog.style.setProperty("--visible-top", viewport.offsetTop + "px");
         if (document.activeElement === points) reveal(points);
+        if (document.activeElement === body && !writing.active()) {
+          const panel = get("format");
+          const top = panel.offsetHeight && panel.offsetHeight + body.offsetHeight + 6 <= fields.clientHeight
+            ? panel : body;
+          reveal(body);
+          reveal(top);
+        }
       }
     }
 
@@ -347,59 +374,155 @@ const TextSheet = (() => {
       status.classList.toggle("small-print", !!small && !invalidSize);
       status.hidden = !invalidSize && !overflow && !small;
       get("fit").hidden = invalidSize || !suggestion;
+      get("book-shortcut").hidden = invalidSize || !!insert || tutorial || (!overflow && !small);
       status.querySelector("span").textContent = invalidSize
         ? "Введи от " + limits.min + " до " + limits.max + " пт. Например, 5,5."
         : small ? "Мелкий шрифт. Нажми на лист, чтобы проверить."
         : !overflow ? "" : suggestion
         ? "Весь текст поместится при " + format(suggestion) + " пт."
-        : result.limit ? "На одном листе поддерживается до 10 000 знаков."
+        : result.limit ? "На листе до 10 000 знаков. Эмодзи могут занимать несколько знаков."
         : "Не хватает места. Уменьши поля или убери пустые строки.";
       body.setAttribute("aria-invalid", String(!!overflow));
       for (const b of buttons) b.disabled = loading || invalidSize || !pt;
       scalePreview();
     }
 
-    function update() {
+    function update(changed = true) {
+      formatting.sync(changed);
+      if (changed && !tutorial) drafts.track(sheet);
       syncPaper(sheet.paper);
       for (const b of position) {
         b.setAttribute("aria-pressed", String(b.dataset.align === sheet.align || b.dataset.valign === sheet.valign));
       }
-      if (!frame) frame = requestAnimationFrame(render);
+      if (writing.active()) writing.schedule();
+      else if (!frame) frame = requestAnimationFrame(render);
     }
 
-    function open(card = null, onInsert = null, landscape = false, example = null) {
-      if (dialog.open || working) return;
-      editing = card;
-      insert = onInsert;
-      tutorial = !!example;
-      sheet = tutorial ? { ...example } : { ...(card?.textSheet || draft || blank()) };
-      if (landscape && !draft && !card) sheet.orientation = "landscape";
+    function setSheet(value) {
+      sheet = value;
       cleared = null;
+      measurements.clear();
       body.readOnly = points.readOnly = tutorial;
       body.value = sheet.text;
       font.value = sheet.font;
       lastMargins = null;
       setSize(sheet.size);
       syncMargins();
-      get("title").querySelector("span").textContent = editing ? "Изменить текст" : "Пустой лист";
-      get("save").querySelector("span").textContent = editing ? "Сохранить" : insert ? "В коллаж" : "В альбом";
-      dialog.showModal();
-      viewport?.addEventListener("resize", resize);
-      viewport?.addEventListener("scroll", resize);
-      resize();
-      update();
+    }
+
+    function load(value, focus = true) {
+      setSheet(value);
+      update(false);
       render();
       dialog.scrollTop = fields.scrollTop = 0;
-      if (!tutorial) {
+      if (!tutorial && focus) {
         body.focus({ preventScroll: true });
         body.setSelectionRange(body.value.length, body.value.length);
       }
     }
 
+    // Render real 300 dpi proofs one at a time, keeping only a small
+    // preview for each choice. A preset never discards the user's own marks,
+    // hand-adjusted margins, document orientation or original text.
+    get("styles").onclick = async () => {
+      if (tutorial || working || dialog.dataset.mode !== "text-pro") return;
+      const sample = !sheet.text.trim() || sheet.text.length > 10000;
+      const d = Studio.panel("sheet-styles", "Стиль листа", sample
+        ? "Пример оформления. Твой текст останется на месте."
+        : "Выбери оформление. Выделения и ручные поля сохранятся.");
+      const list = textElement("div","","sheet-styles");
+      d.append(list);
+      const proof = document.createElement("canvas");
+      await ready;
+      for (const [name,style] of presets) {
+        await new Promise(requestAnimationFrame);
+        if (!d.open || !dialog.open || !sheet) break;
+        const value = { ...sheet, ...style };
+        for (const k of ["paragraph","leading","indent"]) if (!style[k]) delete value[k];
+        const view = sample ? { ...value, runs:[], text:"Утро у озера\n\nСолнечный луч скользнул по воде. Ты выбежала на крыльцо босиком, с чашкой чая в ладонях.\n\nУ нас впереди был целый август." } : value;
+        const result = paint(proof,view,new Map());
+        const fits = result.pt || result.suggestion;
+        if (result.suggestion >= limits.autoMin) value.size = result.suggestion;
+        const option = Studio.button("", () => {
+          const start = body.selectionStart, end = body.selectionEnd, scroll = body.scrollTop;
+          d.close();
+          setSheet(value);
+          body.setSelectionRange(start,end);
+          body.scrollTop = scroll;
+          update();
+          get("styles").focus({preventScroll:true});
+        },"sheet-style");
+        const canvas = document.createElement("canvas");
+        canvas.setAttribute("aria-hidden","true");
+        const scale = 432 / Math.max(proof.width,proof.height);
+        canvas.width = Math.round(proof.width * scale);
+        canvas.height = Math.round(proof.height * scale);
+        const ctx = canvas.getContext("2d",{alpha:false});
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(proof,0,0,canvas.width,canvas.height);
+        const box = textElement("span","","style-preview");
+        box.append(canvas);
+        const detail = !fits ? "Не помещается" : fits < limits.autoMin ? "Нужен мелкий шрифт" : format(value.size) + " пт";
+        option.append(box,textElement("strong",name),textElement("small",detail));
+        list.append(option);
+      }
+      proof.width = proof.height = 1;
+    };
+
+    function setMode(mode) {
+      writing.exit(false);
+      dialog.dataset.mode = mode;
+      if (dialog.classList.contains("sheet-mode")) {
+        get("title").querySelector("span").textContent = mode === "text-pro" ? "Сложный текст" : "Лёгкий текст";
+      }
+      get("advanced").setAttribute("aria-pressed",String(mode === "text-pro"));
+      fields.scrollTop = 0;
+      if (dialog.open) render();
+    }
+    get("advanced").onclick = () => {
+      if (working || tutorial) return;
+      setMode(dialog.dataset.mode === "text-pro" ? "sheet" : "text-pro");
+    };
+
+    function open(card = null, onInsert = null, landscape = false, example = null, workspace = null) {
+      if (dialog.open || working) return;
+      editing = card;
+      insert = onInsert;
+      tutorial = !!example || !!state.practice;
+      const initial = card?.textSheet || { ...blank(), orientation: landscape ? "landscape" : "portrait" };
+      const source = tutorial ? TextDrafts.copy(example || initial) : drafts.begin(card, insert, initial, workspace?.revision);
+      dialog.classList.toggle("sheet-mode", !!workspace);
+      get("advanced").hidden = !!workspace || tutorial;
+      const hasStyles = source.runs?.length || source.leading || source.indent || source.paragraph || source.align === "justify";
+      setMode(workspace?.mode || (hasStyles && !tutorial ? "text-pro" : "sheet"));
+      if (get("to-book")) get("to-book").hidden = !!insert;
+      if (!workspace) get("title").querySelector("span").textContent = editing ? "Изменить текст" : "Пустой лист";
+      get("save").querySelector("span").textContent = editing ? "Сохранить" : insert ? "В коллаж" : "В альбом";
+      if (workspace) dialog.show();
+      else dialog.showModal();
+      viewport?.addEventListener("resize", resize);
+      viewport?.addEventListener("scroll", resize);
+      resize();
+      load(source,!workspace);
+      if (workspace) {
+        const same = workspace.value && drafts.current() === workspace.revision;
+        if (same) {
+          load(workspace.value,false);
+          body.setSelectionRange(workspace.start,workspace.end);
+          body.scrollTop = workspace.scroll;
+          fields.scrollTop = workspace.fields;
+        }
+        if (workspace.focus) body.focus({ preventScroll:true });
+      }
+    }
+
     function close(saved = false) {
-      if (!editing && !tutorial) draft = !saved && sheet.text.trim() ? { ...sheet } : null;
+      writing.exit(false);
+      const temporary = !tutorial && drafts.close(saved);
       tutorial = body.readOnly = points.readOnly = false;
       dialog.close();
+      dialog.classList.remove("sheet-mode","typing");
+      if (temporary) notice("Черновик только в этой вкладке. Скопируй текст перед выходом.");
       viewport?.removeEventListener("resize", resize);
       viewport?.removeEventListener("scroll", resize);
       cancelAnimationFrame(frame);
@@ -409,9 +532,20 @@ const TextSheet = (() => {
       canvas.width = canvas.height = display.width = display.height = 1;
       buffer.width = buffer.height = 1;
     }
+    function pause() {
+      if (!dialog.open || !dialog.classList.contains("sheet-mode") || working) return null;
+      drafts.flush();
+      const current = {
+        card:editing, value:TextDrafts.copy(sheet), revision:drafts.current(),
+        start:body.selectionStart, end:body.selectionEnd, scroll:body.scrollTop, fields:fields.scrollTop
+      };
+      close();
+      return current;
+    }
 
     async function run(button) {
       if (working || loading || tutorial) return;
+      writing.exit(false);
       render();
       if (invalidSize || !result?.pt) return;
       await busy(button, async () => {
@@ -425,8 +559,19 @@ const TextSheet = (() => {
             const values = await photo(canvas, sheet, blob);
             const card = await onSave(values, editing);
             const place = insert, changed = !!editing;
-            close(true);
+            const separate = changed && card.id !== editing.id;
+            if (dialog.classList.contains("sheet-mode")) {
+              drafts.close(true);
+              editing = state.cards.find(c => c.id === card.id) || card;
+              drafts.begin(card,null,card.textSheet);
+              get("save").querySelector("span").textContent = "Сохранить";
+              WorkModes.saved(card);
+            } else {
+              if (!place) WorkModes.savedInPhoto(state.cards.find(c => c.id === card.id) || card, drafts.current());
+              close(true);
+            }
             if (place) place(card);
+            else if (separate) notice("Текст сохранён отдельным листом.");
             else notice(changed ? "Текст обновлён." : "Лист сохранён в альбом.");
           } else if (button === get("print")) {
             await onPrint([output], name);
@@ -441,7 +586,7 @@ const TextSheet = (() => {
       });
     }
 
-    body.oninput = () => { measurements.clear(); cleared = null; sheet.text = body.value; update(); };
+    body.oninput = formatting.input;
     font.onchange = () => { measurements.clear(); sheet.font = font.value; update(); };
     size.onchange = () => { setSize(Number(size.value)); update(); };
     auto.onclick = () => { setSize(0); update(); };
@@ -505,7 +650,10 @@ const TextSheet = (() => {
       setSize(result.suggestion < limits.autoMin ? result.suggestion : 0);
       update();
     };
-    get("done").onclick = () => { body.blur(); get("close").focus({ preventScroll: true }); };
+    get("done").onclick = () => {
+      document.activeElement?.blur();
+      if (!dialog.classList.contains("sheet-mode")) get("close").focus({ preventScroll: true });
+    };
     get("rotate").onclick = () => {
       sheet.orientation = sheet.orientation === "portrait" ? "landscape" : "portrait";
       update();
@@ -516,10 +664,13 @@ const TextSheet = (() => {
       update();
     };
     get("clear").onclick = () => {
+      if (!tutorial) drafts.flush();
       measurements.clear();
       const restore = cleared;
-      cleared = restore ? null : sheet.text;
-      body.value = sheet.text = restore || "";
+      cleared = restore ? null : { text: sheet.text, runs: sheet.runs };
+      body.value = sheet.text = restore?.text || "";
+      if (restore?.runs) sheet.runs = restore.runs;
+      else delete sheet.runs;
       body.focus();
       update();
     };
@@ -527,7 +678,11 @@ const TextSheet = (() => {
     get("expand").onclick = () => { render(); if (!invalidSize && result?.pt) showLarge(canvas); };
     display.onclick = () => { if (!result?.pt) body.focus(); else get("expand").click(); };
     get("close").onclick = () => { if (!working) close(); };
-    dialog.oncancel = event => { event.preventDefault(); if (!working) close(); };
+    dialog.oncancel = event => {
+      event.preventDefault();
+      if (writing.active()) return writing.exit();
+      if (!working && !drafts.hide() && !dialog.classList.contains("sheet-mode")) close();
+    };
     dialog.addEventListener("keydown", event => {
       if ((event.ctrlKey || event.metaKey) && event.code === "KeyP") {
         event.preventDefault();
@@ -548,7 +703,9 @@ const TextSheet = (() => {
           fit: "contain", textSheet: { ...sheet }, showDate: false });
       }
     };
-    return { open, practice };
+    return { open, practice, drafts: drafts.api, setMode, pause, editing:() => editing,
+      workspace:(mode, saved = {}) => open(saved?.card || null, null, false, null, { ...saved,mode }),
+      snapshot: () => dialog.open && !tutorial && sheet ? TextDrafts.copy(sheet) : null };
   }
   return { mount };
 })();

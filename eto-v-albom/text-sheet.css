@@ -71,7 +71,31 @@
 .text-entry .field-header { min-height: 29px; margin: 0 0 5px; }
 #text-dialog .field-header label, #text-palette .field-label { margin-bottom: 0; }
 .text-entry-tools { display: flex; gap: 14px; }
-#text-clear, #text-fit, #text-done { min-height: 29px; font-size: 13px; }
+#text-clear, #text-fit, #text-done, #text-drafts { min-height: 29px; font-size: 13px; }
+#text-drafts[aria-expanded=true] { text-decoration: underline; text-underline-offset: 4px; }
+#text-draft-list, #text-draft-recover, #text-draft-warning {
+  width: 100%; margin: 0 0 8px; padding: 6px 12px; border-radius: 12px; font-size: 13px; background: var(--soft);
+}
+#text-draft-recover, #text-draft-warning { background: var(--tint); color: var(--accent-dark); }
+#text-draft-recover svg, #text-draft-list svg { width: 17px; height: 17px; }
+#text-draft-list > :first-child, .sheet-draft-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+#text-draft-list .text-button { min-height: 36px; font-size: 13px; gap: 5px; }
+#text-draft-list small { color: var(--muted); font-size: 11px; }
+.sheet-draft-rows { max-height: min(225px,31dvh); overflow-y: auto; }
+.sheet-draft-row { min-height: 52px; border-top: 1px solid var(--line); }
+.sheet-draft-open { flex: 1; min-width: 0; text-align: left; padding: 6px 0; }
+.sheet-draft-open span {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 730; margin-bottom: 2px;
+}
+.sheet-draft-open[aria-current=true], .sheet-draft-open:hover { color: var(--accent-dark); }
+@media (max-width: 360px) {
+  .text-entry-tools { gap: 9px; }
+  #text-clear, #text-drafts, #text-draft-list .text-button { font-size: 12px; }
+  #text-draft-list { padding-inline: 8px; }
+  #text-draft-list small { font-size: 10px; }
+}
 #text-done { display: none; margin-left: auto; padding-inline: 4px; min-height: 38px; }
 #text-body {
   padding: 12px 14px; height: clamp(100px,17dvh,156px); resize: none; font-size: 16px;
@@ -83,7 +107,15 @@
   margin: 0 var(--side-gap); padding: 6px 0; font-size: 13px; color: var(--accent-dark);
 }
 #text-status.small-print { color: var(--muted); }
-#text-fit { flex: none; padding: 5px 13px; min-height: 36px; border-radius: 18px; color: var(--accent-dark); background: var(--tint); font-weight: 800; }
+#text-fit, #text-book-shortcut {
+  flex: none; padding: 5px 11px; min-height: 36px; border-radius: 18px; color: var(--accent-dark);
+  background: var(--tint); font-weight: 800; font-size: 13px;
+}
+#text-book-shortcut { color:var(--ink); background:var(--soft); }
+#text-status > span { flex:1; }
+@media (max-width: 390px) {
+  #text-fit, #text-book-shortcut { padding:5px 8px; font-size:12px; }
+}
 .text-pair { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
 .text-pair > div { min-width: 0; position: relative; }
 .text-pair select {
@@ -109,7 +141,8 @@
   font-size: 16px; font-variant-numeric: tabular-nums;
 }
 #text-points::placeholder { color: var(--ink); opacity: 1; font-size: 14px; }
-.text-presets { position: relative; width: 41px; flex: none; }
+/* WebKit can expose the native select's intrinsic width to the scroll pane. */
+.text-presets { position: relative; width: 41px; flex: none; overflow: hidden; }
 .text-presets::before { content: ""; position: absolute; inset: 9px auto 9px 0; border-left: 1px solid var(--line); }
 .text-presets::after { right: 17px; bottom: 18px; }
 #text-size { position: absolute; inset: -1px 0; width: 100%; padding: 0; opacity: 0; cursor: pointer; font-size: 16px; }

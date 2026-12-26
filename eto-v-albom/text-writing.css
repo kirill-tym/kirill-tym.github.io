@@ -1,0 +1,121 @@
+
+/* The expanded writing space keeps the same textarea, selection and history.
+   Search is optional and stays out of both the sheet preview and the print. */
+#text-dialog:not([data-mode=text-pro]) #tw-open,
+#text-dialog:not(.writing) :is(#tw-bar,#tw-find) { display:none; }
+#tw-open { width:32px; min-height:32px; justify-content:center; border-radius:9px; }
+#tw-open svg { width:18px; height:18px; }
+#text-dialog[data-mode=text-pro] .text-entry-tools { gap:clamp(7px,2.7vw,12px); align-items:center; }
+#text-dialog.writing[open] {
+  z-index:10; position:fixed; inset:0; width:100%;
+  max-width:none; margin:0; padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  height:100dvh; max-height:100dvh; border-radius:0; box-shadow:none; background:var(--bg);
+  animation:none; overflow:hidden;
+}
+body:has(#text-dialog.writing.sheet-mode) :is(.topbar,#install-strip,#update-strip) { display:none; }
+#text-dialog.writing[open].typing {
+  inset:var(--visible-top) 0 auto; height:var(--visible-height); max-height:var(--visible-height);
+  padding-block:3px 5px;
+}
+#text-dialog.writing[open] :is(.dialog-head,.text-desk,.field-header,.text-actions,#text-status,#text-draft-recover),
+#text-dialog.writing[open] .text-fields > :not(.text-entry) { display:none; }
+#text-dialog.writing[open] .text-workbench, #text-dialog.writing[open] .text-controls,
+#text-dialog.writing[open] .text-fields, #text-dialog.writing[open] .text-entry {
+  display:flex; flex:1 1 0; flex-direction:column; width:100%; min-height:0;
+  gap:0; margin:0; max-height:none; padding:0; overflow:visible;
+}
+#text-dialog.writing[open] .text-workbench { max-width:830px; margin:0 auto; }
+#text-dialog.writing[open] .text-fields { overflow:auto; padding:0 4px 5px; }
+#text-dialog.writing[open] .text-entry { flex:1 0 auto; }
+#text-dialog.writing[open] #text-body {
+  flex:1 0 92px; min-height:92px; height:0; max-height:none;
+  padding:clamp(14px,3.7vw,30px); line-height:1.68; font-size:clamp(17px,2.5vw,19px); resize:none;
+}
+#text-dialog.writing #text-format { flex:none; }
+#text-dialog.writing #tf-footer { margin-bottom:0; flex:none; }
+#tw-bar { display:flex; gap:9px; align-items:center; padding:4px 0 13px; }
+#tw-count { color:var(--muted); margin-right:auto; font-weight:650; font-size:14px; font-variant-numeric:tabular-nums; }
+#tw-bar button, #tw-find button {
+  color:var(--ink); display:inline-flex; align-items:center; justify-content:center;
+  font-weight:750; border-radius:11px; gap:6px; min-width:39px; height:40px;
+  font-size:14px; padding:0 11px;
+}
+#tw-bar button svg, #tw-find button svg { height:19px; width:19px; }
+#tw-bar #tw-close { color:var(--card); background:var(--accent); padding-inline:16px; }
+#tw-bar #tw-search[aria-expanded=true], #tw-open:hover { background:var(--soft); }
+#tw-find { display:grid; gap:8px; margin:0 0 9px; }
+#tw-find > div { display:flex; gap:5px; align-items:center; }
+#tw-find label { display:flex; position:relative; flex:1; min-width:0; }
+#tw-find input { flex:1; border:1px solid var(--line); background:var(--card); color:var(--ink); min-width:0; width:100%; padding:6px 10px; height:41px; border-radius:11px; font-size:16px; }
+#tw-find #tw-query { padding-right:82px; }
+#tw-match {
+  position:absolute; top:50%; transform:translateY(-50%); right:10px; font-size:12px;
+  font-weight:680; color:var(--muted); pointer-events:none; font-variant-numeric:tabular-nums;
+}
+#tw-find button { background:var(--soft); }
+#tw-find button:enabled:is(:hover,:focus-visible) { color:var(--accent-dark); background:var(--tint); }
+#tw-find #tw-prev svg { transform:rotate(180deg); }
+#tw-context { margin:0; font-size:13px; color:var(--muted); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; text-align:center; }
+#tw-context:empty { display:none; }
+#tw-context mark { color:var(--ink); background:var(--tint); text-decoration:underline 2px var(--accent); }
+@media (max-width:540px), (max-height:620px) {
+  #tw-bar { gap:5px; padding-block:1px 8px; }
+  #tw-bar #tw-search span { display:none; }
+  #tw-count { font-size:12px; }
+  #tw-bar button, #tw-find button, #tw-bar #tw-close { padding-inline:9px; font-size:13px; min-width:36px; height:37px; }
+  #tw-find { gap:6px; }
+  #tw-find input { height:38px; }
+  #tw-find #tw-change { padding-inline:6px; }
+  #text-dialog.writing[open] #text-body { padding:10px 12px; }
+  #text-dialog.writing[open].typing:has(#tw-find:not([hidden])) #text-format { display:none; }
+  #text-dialog.writing[open].typing:has(#tw-find:not([hidden])) #text-body { border-radius:12px; min-height:54px; flex-basis:54px; }
+  #text-dialog.writing[open].typing #tw-bar { padding-bottom:4px; }
+}
+@media (max-width:355px) {
+  #text-dialog[data-mode=text-pro] .text-entry-tools { gap:6px; }
+  #text-dialog[data-mode=text-pro] .text-entry-tools button { font-size:11px; }
+  #tw-bar #tw-close svg { display:none; }
+  #tw-count { font-size:11.5px; }
+}
+@media (min-width:560px) and (max-height:525px) {
+  #text-dialog.writing[open] #tw-find { grid-template-columns:1fr 1.1fr; gap:5px; }
+  #tw-context { grid-column:1/-1; }
+  #text-dialog.writing[open].typing:has(#tw-find:not([hidden])) #tf-footer { display:none; }
+  #text-dialog.writing[open].typing #text-body { flex-basis:53px; min-height:53px; padding:5px 11px; }
+}
+
+/* Typesetting choices share a row with the font label. */
+#text-dialog:not([data-mode=text-pro]) #text-styles { display:none; }
+#text-styles {
+  position:absolute; right:0; top:-5px; padding:0 2px; min-height:28px;
+  font-size:12px; gap:4px; font-weight:780;
+}
+#text-styles svg { width:15px; height:15px; }
+#sheet-styles.dialog { width:min(770px,100% - 26px); margin:auto; border-radius:22px; }
+#sheet-styles .dialog-head p { font-size:13px; margin-top:6px; color:var(--muted); }
+.sheet-styles { display:grid; gap:12px; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.sheet-style {
+  background:var(--soft); border:1px solid var(--line); border-radius:15px;
+  text-align:center; min-width:0; padding:12px 6px 10px; font-size:15px;
+}
+.sheet-style strong { display:block; font-weight:780; }
+.sheet-style small { display:block; font-size:12px; color:var(--muted); margin-top:2px; }
+.style-preview { display:flex; align-items:center; justify-content:center; margin-bottom:12px; height:clamp(96px,24dvh,186px); }
+.style-preview canvas { display:block; max-width:96%; max-height:100%; box-shadow:0 4px 10px #21130629; }
+.sheet-style:hover, .sheet-style:focus-visible { border-color:var(--accent); background:var(--tint); }
+@media (max-width:610px) and (min-height:421px) {
+  .sheet-styles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .style-preview { height:clamp(96px,28dvh - 47px,170px); }
+  #sheet-styles.dialog { padding:16px; }
+}
+@media (max-height:420px), (max-width:358px) {
+  #sheet-styles.dialog { padding:13px; }
+  #sheet-styles .dialog-head { margin-bottom:9px; }
+  .sheet-style { padding:8px 5px; font-size:14px; }
+  .style-preview { margin-bottom:7px; }
+  #text-styles { font-size:11.5px; }
+  #text-styles svg { display:none; }
+}
+@media (max-width:450px) and (max-height:420px) {
+  .sheet-styles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

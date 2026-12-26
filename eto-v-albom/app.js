@@ -70,7 +70,7 @@ const printFonts = document.fonts ? Promise.all(["530 92px Caveat", "550 61px Li
 
 function notice(message) {
   clearTimeout(toastTimer);
-  (Array.from(document.querySelectorAll("dialog[open]")).at(-1) || document.body).append(toast);
+  (Array.from(document.querySelectorAll("dialog[open]:not(.sheet-mode)")).at(-1) || document.body).append(toast);
   toast.textContent = message;
   toast.hidden = false;
   toastTimer = setTimeout(() => { toast.hidden = true; }, message.length > 58 ? 5400 : 2600);
@@ -102,52 +102,183 @@ function saveStore(name, callback) {
 let cardWrites = Promise.resolve();
 let packing = 0;
 const pendingEdits = new Map();
+const writingCaptions = new WeakMap();
+const appleMedia = Album.isAppleMobile() || navigator.vendor === "Apple Computer, Inc.";
+
+class CardConflict extends Error {}
+function cardWriteProblem(error) {
+  if (error instanceof CardConflict) notice(error.message);
+  else storageProblem();
+}
 
 function flushEdits() {
   if (!pendingEdits.size) return;
-  const cards = [...pendingEdits.values()];
+  const edits = [...pendingEdits.values()];
   pendingEdits.clear();
-  writeCards(cards).catch(storageProblem);
+  const cards = [];
+  for (const edit of edits) {
+    if (edit.changes) saveCardDetails(edit).catch(cardWriteProblem);
+    else cards.push(edit.card);
+  }
+  if (cards.length) writeCards(cards).catch(cardWriteProblem);
 }
 
-function writeCards(cards, method = "put") {
+// Read the current rows under the same lock as the writes. A tab can be
+// showing a card that was edited, trashed or permanently erased elsewhere.
+async function writeCardRows(db, ids, apply, { bin = false, pack = false, keysOnly = false } = {}) {
+  if (!ids.length) return;
+  const store = bin ? "settings" : "cards";
+  const keys = bin ? ids.map(id => "bin:" + id) : ids;
+  const legacy = Symbol("native media");
+  try {
+    return await Album.writeStores(db, ["cards", "settings"], (tx, current, index) => {
+      const ready = pack && current ? Album.packedIfReady(current) : current;
+      if (current && !ready) throw legacy;
+      apply(tx, ready, index);
+    }, { readRows: { store, keys, keysOnly } });
+  } catch (error) {
+    if (error !== legacy) throw error;
+  }
+  // WebKit can lose Blob files after multiple IndexedDB rewrites. Only
+  // legacy native files need conversion outside the write transaction.
+  // Check the revision under the lock so a newer edit cannot be replaced.
+  for (let attempt = 0; ; attempt++) {
+    const expected = await Album.readStore(db, "settings", "revision");
+    const records = [];
+    for (const key of keys) {
+      const current = await Album.readStore(db, store, key);
+      records.push(current && await Album.packMedia(current));
+    }
+    let entered = false;
+    try {
+      return await Album.writeStores(db, ["cards", "settings"], tx => {
+        entered = true;
+        records.forEach((record, index) => apply(tx, record, index));
+      }, { expected });
+    } catch (error) {
+      if (entered || attempt >= 2 || await Album.readStore(db, "settings", "revision") === expected) throw error;
+    }
+  }
+}
+
+function writeCards(cards, method = "put", mergeCard = null) {
   // A queued WebKit media write must finish on its original connection,
   // even if the user starts practising before the encoding completes.
   const db = state.db;
-  if (!db) return Promise.resolve();
+  if (!db || !cards.length) return Promise.resolve();
   flushEdits();
   const snapshots = cards.map(card => ({ ...card }));
+  const binary = state.binaryStorage;
+  const packUpdates = appleMedia && (method === "put" || snapshots.some(card => card.textSheet));
+  const needsPacking = card => method !== "delete" && (binary || method === "put" || !!card.textSheet);
   state.saving++;
   // Queue ordinary writes in the current event so the database can finish
   // committing even if the tab is reloaded immediately after a keystroke.
-  const commit = records => Album.writeStores(db, ["cards"], tx => {
-    const store = tx.objectStore("cards");
-    for (const record of records) store[method](method === "delete" ? record.id : record);
-  });
+  const commit = records => {
+    if (method === "delete") return Album.writeStores(db, ["cards"], tx => {
+      for (const record of records) tx.objectStore("cards").delete(record.id);
+    });
+    const ids = records.map(record => record.id);
+    if (method === "add") return writeCardRows(db, ids, (tx, binned, index) => {
+      if (binned) throw new CardConflict("Кадр уже в корзине. Обнови страницу и восстанови его оттуда.");
+      tx.objectStore("cards").add(records[index]);
+    }, { bin: true, keysOnly: true });
+    return writeCardRows(db, ids, (tx, current, index) => {
+      if (!mergeCard && !current) throw new CardConflict("Кадр удалён в другой вкладке. Изменения не сохранены.");
+      const record = records[index];
+      tx.objectStore("cards").put(mergeCard ? mergeCard(current, record) : record);
+    }, { keysOnly: !mergeCard, pack: !!mergeCard && (packUpdates || binary) });
+  };
   const finish = () => { state.saving--; };
-  if (!state.binaryStorage) return commit(snapshots).finally(finish);
+  if (!binary && !packUpdates) return commit(snapshots).finally(finish);
+  let ready;
   if (!packing) {
-    const ready = method === "delete" ? snapshots : snapshots.map(Album.packedIfReady);
-    if (ready.every(Boolean)) return commit(ready).finally(finish);
+    ready = snapshots.map(card => needsPacking(card) ? Album.packedIfReady(card) : card);
+    if (!ready.every(Boolean)) ready = null;
+    else {
+      // A converted sheet can queue its transaction immediately, even when
+      // another keystroke is still committing. Only legacy media need a wait.
+      const source = packUpdates && mergeCard && state.cards.find(card => card.id === ready[0].id);
+      if (!source || Album.packedIfReady(source)) return commit(ready).finally(finish);
+    }
   }
 
   // On WebKit instances without Blob storage, media must be packed in order.
   // Otherwise delayed audio encoding can resurrect a deleted photo.
   packing++;
-  const pending = cardWrites.then(async () => {
-    const records = method === "delete" ? snapshots : await Promise.all(snapshots.map(Album.packMedia));
+  const work = ready ? commit(ready) : cardWrites.then(async () => {
+    const records = await Promise.all(snapshots.map(card => needsPacking(card) ? Album.packMedia(card) : card));
     return commit(records);
-  }).finally(() => { packing--; finish(); });
+  });
+  const pending = work.finally(() => { packing--; finish(); });
   cardWrites = pending.catch(() => {});
   return pending;
 }
 
-function saveCard(card) {
+function saveCard(card, changes = null, publicChange = false) {
   if (!state.db) return;
+  // While the transaction is still reading this card it can accept the
+  // latest text. Avoid queuing a separate read for every keystroke.
+  const writing = writingCaptions.get(card);
+  if (writing) {
+    if (changes && Object.keys(changes).every(key => key in writing.changes &&
+        ["caption", "myMemory", "otherMemory", "revealed"].includes(key))) {
+      Object.assign(writing.changes, changes);
+      writing.publicChange ||= publicChange;
+      return;
+    }
+    writingCaptions.delete(card);
+  }
   // A single input event or composition can produce several versions. Persist
   // the final snapshot before the next event, without cloning its media N times.
   if (!pendingEdits.size) queueMicrotask(flushEdits);
-  pendingEdits.set(card.id, { ...card });
+  const pending = pendingEdits.get(card.id);
+  if (changes && (!pending || pending.changes)) {
+    pendingEdits.set(card.id, { card, changes: { ...pending?.changes, ...changes },
+      publicChange: publicChange || pending?.publicChange });
+  } else {
+    pendingEdits.set(card.id, { card: { ...card } });
+  }
+}
+
+// A caption or frame change must not replace a newer photo, audio or sheet.
+async function saveCardDetails(edit) {
+  const { card, changes } = edit;
+  const before = { ...card };
+  if ("caption" in changes || "myMemory" in changes || "otherMemory" in changes) writingCaptions.set(card, edit);
+  const stopCollecting = () => {
+    if (writingCaptions.get(card) === edit) writingCaptions.delete(card);
+  };
+  let updated;
+  try {
+    await writeCards([{ id: card.id, ...changes }], "put", (stored, snapshot) => {
+      stopCollecting();
+      if (!stored || !!stored.textSheet !== !!before.textSheet) {
+        throw new CardConflict((before.textSheet ? "Лист" : "Кадр") + " удалён или заменён в другой вкладке. Правки не сохранены.");
+      }
+      const { textSheet, ...fields } = snapshot;
+      for (const key of ["caption", "myMemory", "otherMemory", "revealed"]) {
+        if (key in changes) fields[key] = before[key] = changes[key];
+      }
+      Object.assign(stored, fields);
+      if (textSheet) stored.textSheet.framed = !!textSheet.framed;
+      if (edit.publicChange && (stored.giftLink || stored.pendingGiftLink)) stored.giftChanged = true;
+      if ((stored.textSheet && sheetContent(stored.textSheet) !== sheetContent(before.textSheet)) ||
+          (stored.image?.bytes instanceof ArrayBuffer && !Album.packedIfReady(before))) updated = stored;
+      return stored;
+    });
+  } finally {
+    stopCollecting();
+  }
+  // A newer keystroke has its own transaction. Never replace the baseline of
+  // an already open editor, which needs it to detect a conflict on save.
+  if (!updated || !state.cards.includes(card) || byId("text-dialog").open ||
+      Object.keys(before).length !== Object.keys(card).length ||
+      Object.keys(before).some(key => before[key] !== card[key])) return;
+  invalidateTextImage(card.id);
+  for (const key of Object.keys(card)) if (!(key in updated)) delete card[key];
+  Object.assign(card, Album.unpackMedia(updated));
+  refresh();
 }
 
 window.addEventListener("pagehide", flushEdits);
@@ -203,6 +334,10 @@ function pruneDrafts() {
 
 async function addCards(cards, editor = null) {
   await writeCards(cards, "add");
+  displayAddedCards(cards, editor);
+}
+
+function displayAddedCards(cards, editor = null) {
   newlyAdded = cards[0]?.id;
   state.cards.push(...cards);
   sortCards();
@@ -282,10 +417,11 @@ function searchCards(cards, query) {
   if (!words.length) return cards;
   return cards.filter(card => {
     let entry = searchText.get(card);
-    if (!entry || entry.caption !== card.caption || entry.name !== card.name || entry.date !== card.date) {
-      const description = [card.caption, card.name, card.date, Album.formatDate(card.date),
+    const text = card.textSheet?.text || "";
+    if (!entry || entry.caption !== card.caption || entry.name !== card.name || entry.date !== card.date || entry.text !== text) {
+      const description = [card.caption, card.name, text, card.date, Album.formatDate(card.date),
         card.date.split("-").reverse().join(".")].join(" ").toLowerCase().replaceAll("ё", "е");
-      entry = { caption: card.caption, name: card.name, date: card.date, description };
+      entry = { caption: card.caption, name: card.name, date: card.date, text, description };
       searchText.set(card, entry);
     }
     return words.every(word => entry.description.includes(word));
@@ -519,7 +655,6 @@ function renderEditor() {
   byId("crop-tools").hidden = custom || !card || !!card.textSheet;
   byId("edit-text").hidden = custom || !card?.textSheet;
   byId("edit-collage").hidden = !custom;
-  byId("export-backup").disabled = !hasPhotos();
   byId("remove-photo").hidden = !card || custom;
   for (const button of byId("layout-options").querySelectorAll("[data-layout]")) {
     const option = button.dataset.layout;
@@ -641,6 +776,7 @@ function refresh() {
   renderGallery();
   renderEditor();
   queuePreview();
+  if (WorkModes.mode === "photo-easy") EasyPhoto.refresh();
 }
 
 function useCard(id) {
@@ -723,6 +859,13 @@ byId("photo-redo").onclick = () => edits.restore(true);
 function changeCard(values, previewOnly = false, restoring = false) {
   const card = current();
   if (!card) return;
+  if (restoring) {
+    // Undo snapshots also contain the old sheet. Only restore its frame.
+    values = Object.fromEntries(Object.entries(values).filter(([key, value]) => key === "textSheet"
+      ? !!value.framed !== !!card.textSheet.framed : value !== card[key]));
+    if (values.textSheet) values.textSheet = { ...card.textSheet, framed: !!values.textSheet.framed };
+    if (!Object.keys(values).length) { refresh(); return; }
+  }
   if (!restoring && Object.keys(values).some(key => values[key] !== card[key])) {
     edits.before("caption" in values ? "caption" : null);
   }
@@ -733,7 +876,7 @@ function changeCard(values, previewOnly = false, restoring = false) {
     card.giftChanged = true;
     syncMemoryStatus(card);
   }
-  saveCard(card);
+  saveCard(card, values, publicChange);
   if (previewOnly) queuePreview();
   else refresh();
 }
@@ -857,12 +1000,13 @@ function clearPrint() {
 async function prepareDesktopPrint(sheets) {
   const fallback = sheets[0];
   byId("print-size").textContent = "@page { size: " + fallback.widthMM + "mm " + fallback.heightMM + "mm; margin: 0; }"
-    + " @page albumPortrait { size: 100mm 148mm; margin: 0; } @page albumLandscape { size: 148mm 100mm; margin: 0; }";
+    + " @page albumPortrait { size: 100mm 148mm; margin: 0; } @page albumLandscape { size: 148mm 100mm; margin: 0; }"
+    + " @page albumA5 { size: 148mm 210mm; margin: 0; }";
   const nodes = sheets.map(sheet => {
     const page = textElement("div", "", "print-sheet");
     page.style.width = sheet.widthMM + "mm";
     page.style.height = sheet.heightMM + "mm";
-    page.style.page = sheet.landscape ? "albumLandscape" : "albumPortrait";
+    page.style.page = sheet.heightMM === 210 ? "albumA5" : sheet.landscape ? "albumLandscape" : "albumPortrait";
     const img = document.createElement("img");
     img.src = sheet.url;
     img.alt = "";
@@ -884,7 +1028,8 @@ async function preparePrint(sheets, name) {
   shareButton.hidden = true;
   saveButton.hidden = false;
   tip.hidden = !mobile;
-  const single = sheets.length === 1;
+  const a5 = sheets[0].heightMM === 210;
+  const single = sheets.length === 1 && !a5;
   const file = single ? sheets[0].blob : await Album.pdfFromPages(sheets);
   preparedPrintFile = new File([file], name + (single ? ".jpg" : ".pdf"), { type: file.type });
   saveButton.querySelector("span").textContent = single ? "Сохранить JPG" : "Сохранить PDF";
@@ -896,8 +1041,10 @@ async function preparePrint(sheets, name) {
   } else {
     await prepareDesktopPrint(pages);
   }
-  byId("print-description").textContent = publicEdition ? "Фотобумага 100 × 148 мм · 300 dpi" : "Xiaomi 1S · фотобумага 4 × 6″";
-  Studio.proof(sheets.length);
+  byId("print-description").textContent = a5 ? "A5 · 148 × 210 мм · 300 dpi" :
+    publicEdition ? "Фотобумага 100 × 148 мм · 300 dpi" : "Xiaomi 1S · фотобумага 4 × 6″";
+  if (a5) byId("paper-count").hidden = true;
+  else Studio.proof(sheets.length);
   byId("print-dialog").showModal();
   byId("print-dialog").scrollTop = 0;
 }
@@ -925,8 +1072,11 @@ function runOne(kind, button) {
 }
 
 async function markCards(cards, printed) {
-  const updates = cards.map(card => ({ ...card, printed }));
-  await writeCards(updates);
+  const updates = cards.map(card => ({ id: card.id, printed }));
+  await writeCards(updates, "put", (stored, values) => {
+    if (!stored) throw new CardConflict("Один из кадров удалён. Обнови страницу и повтори выбор.");
+    return { ...stored, ...values };
+  });
   for (const card of cards) card.printed = printed;
   if (state.settings.layout === "custom") state.settings.layout = "caption";
   if (!inView().some(card => card.id === state.selected)) state.selected = inView()[0]?.id || null;
@@ -1184,7 +1334,7 @@ function updateMemory(values, render = true) {
   if (!card) return;
   Object.assign(card, values);
   dirtyGift(card);
-  saveCard(card);
+  saveCard(card, values, true);
   if (render) renderMemory(card);
   syncMemoryStatus(card);
   if ("audioLink" in values) queuePreview();
@@ -1249,7 +1399,7 @@ async function recordAudio() {
       card.audio = new Blob(chunks, { type: recorder.mimeType || chunks[0].type || "audio/webm" });
       card.audioName = "Голосовая заметка";
       dirtyGift(card);
-      saveCard(card);
+      saveCard(card, { audio: card.audio, audioName: card.audioName }, true);
       if (state.memory === cardId) renderMemory(card);
       renderEditor();
     });
@@ -1394,7 +1544,7 @@ byId("proof-zoom").onclick = () => {
 byId("prev").onclick = () => stepPhoto(-1);
 byId("next").onclick = () => stepPhoto(1);
 document.addEventListener("keydown", event => {
-  if (event.defaultPrevented || event.target.matches("select,input,textarea") || document.querySelector("dialog[open]")) return;
+  if (WorkModes.mode !== "photo-pro" || event.defaultPrevented || event.target.matches("select,input,textarea") || document.querySelector("dialog[open]")) return;
   if ((event.ctrlKey || event.metaKey) && ["KeyZ", "KeyY"].includes(event.code)) {
     event.preventDefault();
     edits.restore(event.shiftKey || event.code === "KeyY");
@@ -1433,6 +1583,7 @@ photoInput.onchange = () => {
 document.body.ondragover = event => {
   if (!event.dataTransfer.types.includes("Files")) return;
   event.preventDefault();
+  if (WorkModes.mode !== "photo-pro") return;
   if (!document.querySelector("dialog[open]")) document.body.classList.add("is-dragging");
 };
 document.body.ondragleave = event => {
@@ -1441,6 +1592,7 @@ document.body.ondragleave = event => {
 document.body.ondrop = event => {
   event.preventDefault();
   document.body.classList.remove("is-dragging");
+  if (WorkModes.mode !== "photo-pro") return;
   if (!document.querySelector("dialog[open]") && !byId("add-photos").disabled && event.dataTransfer.files.length) {
     withBusy(byId("add-photos"), () => importImages([...event.dataTransfer.files]));
   }
@@ -1523,12 +1675,15 @@ function setZoom(value, persist) {
   card.zoom = Album.clamp(Math.round(value * 100) / 100, 1, 2.5);
   syncZoom(card);
   queuePreview();
-  if (persist) saveCard(card);
+  if (persist) saveCard(card, { fit: card.fit, zoom: card.zoom });
 }
 byId("zoom-out").onclick = () => setZoom(current().zoom - .1, true);
 byId("zoom-in").onclick = () => setZoom(current().fit === "contain" ? 1 : current().zoom + .1, true);
 byId("zoom").oninput = event => setZoom(Number(event.target.value), false);
-byId("zoom").onchange = () => { if (current()) saveCard(current()); };
+byId("zoom").onchange = () => {
+  const card = current();
+  if (card) saveCard(card, { fit: card.fit, zoom: card.zoom });
+};
 byId("caption").oninput = event => changeCard({ caption: event.target.value }, true);
 byId("caption").onchange = renderGallery;
 byId("photo-date").onchange = event => changeCard({ date: event.target.value });
@@ -1540,7 +1695,7 @@ const pointers = new Map();
 
 preview.addEventListener("pointerdown", event => {
   const card = current();
-  if (!card || displayedPhoto !== card.id || !previewGeometry?.primary || card.fit !== "cover" || event.button !== 0 ||
+  if (!card || card.textSheet || displayedPhoto !== card.id || !previewGeometry?.primary || card.fit !== "cover" || event.button !== 0 ||
       state.settings.layout === "custom" || pointers.size >= 2) return;
   sheetAnimation?.cancel();
   const bounds = preview.getBoundingClientRect();
@@ -1577,7 +1732,7 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     if (!pointers.has(event.pointerId)) return;
     pointers.clear();
     const card = state.cards.find(item => item.id === drag?.id);
-    if (card) saveCard(card);
+    if (card && drag.captured) saveCard(card, { cropX: card.cropX, cropY: card.cropY, ...(drag.pinch && { zoom: card.zoom }) });
     drag = null;
   });
 }
@@ -1710,6 +1865,56 @@ async function finishRecordingForGift(card) {
   if (card.audio === previousAudio) throw new Error("Не удалось сохранить новую запись.");
 }
 
+// A QR operation spans a network request. Keep the lock local to this card
+// and verify both stored links again at each commit, even without Web Locks.
+function withGiftLock(card, action) {
+  if (!navigator.locks?.request) return action();
+  return navigator.locks.request("album:qr:" + state.db?.name + ":" + card.id, { ifAvailable: true }, lock => {
+    if (!lock) throw new CardConflict("QR уже меняется в другой вкладке. Дождись завершения и обнови страницу.");
+    return action();
+  });
+}
+function checkGiftLinks(stored, expected) {
+  if (!stored || stored.giftLink !== expected.giftLink || stored.pendingGiftLink !== expected.pendingGiftLink) {
+    throw new CardConflict("Карточка или QR изменились в другой вкладке. Обнови страницу и проверь ссылку.");
+  }
+}
+function giftFields(card) {
+  return JSON.stringify([card.myMemory, card.otherMemory, card.audioLink, card.caption, card.captionStyle,
+    card.date, card.time, card.showDate, card.rotate, card.adjust, card.signature, card.song, card.openAt,
+    card.textSheet, card.src, card.audioName, card.audio?.size ?? card.audio?.bytes?.byteLength,
+    card.image?.size ?? card.image?.bytes?.byteLength]);
+}
+
+async function saveGift(card) {
+  const expected = { ...card };
+  const previous = AlbumGifts.isDriveLink(expected.pendingGiftLink) ? expected.pendingGiftLink : expected.giftLink;
+  const link = await AlbumGifts.makeLink(previous);
+  const snapshot = { ...card, pendingGiftLink: link };
+  const fields = giftFields(snapshot);
+  await writeCards([{ id: card.id }], "put", stored => {
+    checkGiftLinks(stored, expected);
+    if (giftFields(stored) !== fields) throw new CardConflict("Карточка изменилась. Обнови страницу перед отправкой.");
+    return { ...stored, pendingGiftLink: link };
+  });
+  card.pendingGiftLink = link;
+  if (card === memoryCard()) showGiftStatus("Сохраняем зашифрованную копию в Google Drive…");
+  const savedLink = await AlbumGifts.save(link, snapshot);
+  let changed;
+  await writeCards([{ id: card.id }], "put", stored => {
+    checkGiftLinks(stored, snapshot);
+    changed = giftFields(stored) !== fields || giftFields(card) !== fields || card.audio !== snapshot.audio ||
+      (!!stored.giftChanged && !snapshot.giftChanged);
+    const updated = { ...stored, giftLink: savedLink, giftChanged: changed };
+    delete updated.pendingGiftLink;
+    return updated;
+  });
+  card.giftLink = savedLink;
+  card.giftChanged = changed;
+  delete card.pendingGiftLink;
+  return changed;
+}
+
 byId("share-gift").onclick = event => {
   const card = memoryCard();
   if (!card || state.busy) return;
@@ -1725,21 +1930,7 @@ byId("share-gift").onclick = event => {
       if (!AlbumGifts.canSave()) showGiftStatus("Подключаем Google Drive…");
       const authorization = AlbumGifts.connect();
       await Promise.all([authorization, finishRecordingForGift(card)]);
-      const previous = AlbumGifts.isDriveLink(card.pendingGiftLink) ? card.pendingGiftLink : card.giftLink;
-      const link = await AlbumGifts.makeLink(previous);
-      card.pendingGiftLink = link;
-      await writeCards([card]);
-      if (card === memoryCard()) showGiftStatus("Сохраняем зашифрованную копию в Google Drive…");
-      const snapshot = { ...card };
-      const savedLink = await AlbumGifts.save(link, snapshot);
-      const changed = ["myMemory","otherMemory","audio","audioLink","caption","captionStyle","date","showDate","rotate","adjust","signature","song","openAt"]
-        .some(key => card[key] !== snapshot[key]);
-      const updated = { ...card, giftLink: savedLink, giftChanged: changed };
-      delete updated.pendingGiftLink;
-      await writeCards([updated]);
-      card.giftLink = savedLink;
-      card.giftChanged = changed;
-      delete card.pendingGiftLink;
+      const changed = await withGiftLock(card, () => saveGift(card));
       if (card === memoryCard()) {
         renderGiftShare(card);
         SharedBook.explain();
@@ -1762,11 +1953,21 @@ byId("revoke-now").onclick = event => {
   withBusy(event.currentTarget, async () => {
     try {
       await AlbumGifts.connect();
-      await AlbumGifts.revoke(card.giftLink);
+      const expected = { ...card };
+      await withGiftLock(card, async () => {
+        checkGiftLinks(await Album.readStore(state.db, "cards", card.id), expected);
+        await AlbumGifts.revoke(expected.giftLink);
+        await writeCards([{ id: card.id }], "put", stored => {
+          checkGiftLinks(stored, expected);
+          delete stored.giftLink;
+          delete stored.giftChanged;
+          delete stored.pendingGiftLink;
+          return stored;
+        });
+      });
       delete card.giftLink;
       delete card.giftChanged;
       delete card.pendingGiftLink;
-      saveCard(card);
       if (card === memoryCard()) {
         renderGiftShare(card);
         showGiftStatus(card.audioLink ? "Послание отключено. На фото осталась твоя собственная ссылка." : "Ссылка отключена.");
@@ -1810,37 +2011,77 @@ function backupEditor(snapshot) {
   editor.library = Studio.snapshot(snapshot);
   return editor;
 }
-byId("export-backup").onclick = event => withBusy(event.currentTarget, async () => {
-  const snapshot = state.cards.filter(card => !card.demo).map(card => ({ ...card }));
-  if (!snapshot.length) { notice("Добавь свои фото, чтобы сохранить копию."); return; }
+async function localBackup() {
+  flushEdits();
+  await cardWrites;
+  if (state.practice) throw new Error("Заверши обучение перед сохранением копии.");
+  if (!state.db || state.storageFailed) {
+    if (state.db) await JournalData.load();
+    const cards = Studio.personal().map(card => ({ ...card }));
+    return { cards, editor:{ ...backupEditor(cards), journal:JournalData.snapshot(cards) } };
+  }
+  // A second tab may have added or binned a photo while this tab was idle.
+  // Read the pictures, book references and library under one read-only lock.
+  const tx = state.db.transaction(["cards","settings"]);
+  const read = request => new Promise((resolve,reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const settings = tx.objectStore("settings");
+  const [raw, journal, library] = await Promise.all([
+    read(tx.objectStore("cards").getAll()), read(settings.get("journal")), read(settings.get("library"))
+  ]);
+  const snapshot = raw.filter(card => !card.demo).map(Album.unpackMedia);
   const editor = backupEditor(snapshot);
+  if (library) editor.library = Studio.snapshot(snapshot,library);
+  // Only an explicit local download contains the journal. The editor snapshot
+  // used by QR gifts and the Google Drive album stays independent of it.
+  editor.journal = JournalData.prepareImport(journal,snapshot);
+  return { cards:snapshot, editor };
+}
+byId("export-backup").onclick = event => withBusy(event.currentTarget, async () => {
+  const { cards:snapshot, editor } = await localBackup();
+  if (!snapshot.length && !editor.journal.entries.length) { notice("Добавь фото или запись в дневник, чтобы сохранить копию."); return; }
   download(await Album.encodeArchive(snapshot, false, editor), "Fotoalbom-" + Album.localDate() + ".albom.json");
   notice("Копия альбома готова.");
 });
 byId("import-backup").onclick = () => byId("backup-input").click();
+let fileSession = 0;
+byId("files-dialog").addEventListener("close",() => { fileSession++; });
 byId("backup-input").onchange = event => {
   const file = event.target.files[0];
   event.target.value = "";
   if (!file) return;
+  const session = fileSession;
   withBusy(byId("import-backup"), async () => {
-    const { cards, gift, editor } = await Album.decodeArchive(file);
+    const { cards, gift, editor } = await Album.decodeArchive(file, true);
+    if (editor?.sharedStory === 1 && !gift) {
+      return JournalShare.receive(cards, editor, () => {
+        byId("files-dialog").close();
+        Journal.open();
+      }, () => session === fileSession && byId("files-dialog").open);
+    }
+    const journal = JournalData.prepareImport(editor?.journal, cards);
+    if (!cards.length && !journal.entries.length) throw new Error("В файле нет фотографий или записей дневника.");
     const ids = new Set([...state.cards, ...state.trash].map(card => card.id));
     const added = cards.filter(card => !ids.has(card.id));
     const incoming = new Set(cards.map(card => card.id));
     const restored = gift ? [] : state.trash.filter(card => incoming.has(card.id));
-    if (!added.length && !restored.length) {
-      Studio.merge(editor?.library);
-      notice("Эти кадры уже есть в альбоме.");
-      return;
-    }
     // When merging albums, keep the current device's layout and settings.
     const empty = !hasPhotos();
     // A newer local version may have a revoked QR or an edited caption.
     if (restored.length) await Studio.moveBack(restored);
     if (added.length) await addCards(added, empty ? editor : null);
-    Studio.merge(editor?.library, empty);
+    Studio.merge(editor?.library, empty && !!added.length);
+    const changes = await JournalData.merge(journal);
+    if (!added.length && !restored.length && !changes) {
+      notice(journal.entries.length ? "Дневник уже содержит эти записи." : "Эти кадры уже есть в альбоме.");
+      return;
+    }
     byId("files-dialog").close();
-    notice("Добавлено " + cardLabel(added.length + restored.length) + (restored.length ? ", в том числе из корзины." : "."));
+    const photos = added.length + restored.length;
+    notice((photos ? "Добавлено " + cardLabel(photos) + (restored.length ? ", в том числе из корзины. " : ". ") : "") +
+      (changes ? "Дневник восстановлен. Изменений — " + changes + "." : ""));
     if (gift) openMemory();
   });
 };
@@ -1952,37 +2193,106 @@ async function start() {
   state.examples = Boolean(current()?.demo) && hasPhotos();
   if (!inView().some(card => card.id === state.selected)) state.selected = inView()[0]?.id || null;
   await Studio.mount().catch(storageProblem);
+  Journal.mount();
+  const restoreMode = WorkModes.mount();
   refresh();
   byId("add-photos").disabled = false;
   byId("gallery-add").disabled = false;
   byId("open-settings").disabled = false;
   AlbumRelease.mount({
+    blocked:() => WorkModes.blockedUpdate(),
+    notice,
     canReload: () => state.db && !state.storageFailed && !pendingEdits.size && !state.saving && !state.busy &&
-      !state.recording && !state.recordingPending && !drag && !document.querySelector("dialog[open]")
+      !state.recording && !state.recordingPending && !drag && WorkModes.canUpdate() &&
+      !document.querySelector("dialog[open]:not(.sheet-mode)")
   });
-  QuickTour.mount();
+  QuickTour.mount(restoreMode);
+}
+
+function confirmTextCopy(deleted) {
+  // The editor is already busy. Wait for the choice outside the write lock.
+  const dialog = Studio.panel("text-conflict", deleted ? "Лист уже удалён" : "Лист уже изменён",
+    deleted ? "Сохранить твой текст отдельным листом? Удалённый лист не вернётся в альбом."
+      : "В другой вкладке сохранили новую версию. Сохранить твой текст отдельным листом?", "narrow");
+  const cancel = Studio.button("Отмена", () => dialog.close());
+  const copy = Studio.button("Сохранить копию", () => dialog.close("copy"), "button primary");
+  dialog.append(Studio.row(cancel, copy));
+  cancel.focus({ preventScroll: true });
+  return new Promise(resolve => dialog.addEventListener("close", () => {
+    const confirmed = dialog.returnValue === "copy";
+    // The editor becomes interactive again after its save handler settles.
+    if (!confirmed) requestAnimationFrame(() => {
+      if (byId("text-dialog").open && document.activeElement === document.body) {
+        byId("text-save").focus({ preventScroll: true });
+      }
+    });
+    resolve(confirmed);
+  }, { once: true }));
+}
+
+function sheetContent(sheet) {
+  return JSON.stringify(Album.cleanTextSheet({ ...sheet, framed: false }));
+}
+
+function invalidateTextImage(id) {
+  imageCache.delete(id);
+  if (thumbURLs.has(id)) URL.revokeObjectURL(thumbURLs.get(id));
+  thumbURLs.delete(id);
+}
+
+function replaceLocalTextCard(original, record) {
+  const index = state.cards.indexOf(original);
+  if (index < 0) return;
+  invalidateTextImage(original.id);
+  if (record) state.cards[index] = Album.unpackMedia(record);
+  else state.cards.splice(index, 1);
 }
 
 async function saveTextSheet(values, original) {
   if (state.practice) throw new Error("Сначала заверши обучение.");
   if (!state.db) throw new Error("Браузер не может сохранить лист в альбоме. Скачай JPG или PDF.");
-  if (!original) {
+  const add = async () => {
     const card = Album.makeCard({ ...values, captionStyle: "sans", showDate: false, fit: "contain" });
     await addCards([card]);
     return card;
+  };
+  if (!original) return add();
+  if (!state.cards.includes(original) || !original.textSheet) throw new Error("Этот лист уже закрыт. Открой его снова.");
+
+  // Framing belongs to the photo editor, not the sheet. Keep that setting,
+  // the caption, audio and QR from the latest record in this transaction.
+  const previous = sheetContent(original.textSheet);
+  const conflict = new Error("Лист изменён");
+  let saved, deleted;
+  try {
+    await writeCards([{ ...values, id: original.id }], "put", (current, edit) => {
+      deleted = !current;
+      if (!current?.textSheet || sheetContent(current.textSheet) !== previous) throw conflict;
+      const textSheet = { ...edit.textSheet };
+      if (current.textSheet.framed) textSheet.framed = true;
+      else delete textSheet.framed;
+      saved = { ...current, ...edit, textSheet };
+      if (saved.giftLink || saved.pendingGiftLink) saved.giftChanged = true;
+      return saved;
+    });
+  } catch (error) {
+    if (error !== conflict) throw error;
+    if (!await confirmTextCopy(deleted)) throw new DOMException("Отменено", "AbortError");
+    const [latest, trashed] = await Promise.all([
+      Album.readStore(state.db, "cards", original.id),
+      Album.readStore(state.db, "settings", "bin:" + original.id)
+    ]);
+    const copy = await add();
+    replaceLocalTextCard(original, latest);
+    if (!latest && trashed && !state.trash.some(card => card.id === original.id)) {
+      state.trash.unshift(Album.unpackMedia(trashed));
+    }
+    refresh();
+    return copy;
   }
-  const index = state.cards.indexOf(original);
-  if (index < 0 || !original.textSheet) throw new Error("Этот лист уже закрыт. Открой его снова.");
-  const card = { ...original, ...values };
-  if (card.giftLink) card.giftChanged = true;
-  await writeCards([card]);
-  // Both full images and thumbnails are cached under the original card id.
-  imageCache.delete(card.id);
-  if (thumbURLs.has(card.id)) URL.revokeObjectURL(thumbURLs.get(card.id));
-  thumbURLs.delete(card.id);
-  state.cards[index] = card;
+  replaceLocalTextCard(original, saved);
   refresh();
-  return card;
+  return saved;
 }
 
 const textEditor = TextSheet.mount({
